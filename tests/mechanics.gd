@@ -30,7 +30,7 @@ func run():
 	for name in ["pelvis","chest","head","lt","lk","la","lh","lb","rt","rk","ra","rh","rb","le","lw","re","rw"]:
 		for axis in ["x","y","z"]:
 			header += "," + name + "_" + axis
-	out.store_line(header+",lh_gap,lb_gap,rh_gap,rb_gap")
+	out.store_line(header+",lh_gap,lb_gap,rh_gap,rb_gap,forecast_ms,stride_bias_cm,transfer_cm")
 	lab._box(Vector3(36,0.2,4),Vector3(0,-0.1,15),Color.WHITE)
 	lab._box(Vector3(4,0.2,12),Vector3(23,-0.1,0),Color.WHITE)
 	lab.set_step_count(8)
@@ -76,7 +76,8 @@ func record(b,role: String,enabled: bool) -> PackedVector3Array:
 		"stop_turn_jump":
 			start = Vector3(0,0.002,15)
 			length = 5.0
-	b.skin.assisted = enabled
+	b.skin.assisted = true
+	b.skin.stance.predictive = enabled
 	b.reset(start)
 	var s = b.skin.stance
 	var sk: Skeleton3D = s.sk
@@ -115,7 +116,13 @@ func record(b,role: String,enabled: bool) -> PackedVector3Array:
 		for p in points:
 			check(p.is_finite(),"Non-finite pose")
 			row.append_array([str(p.x),str(p.y),str(p.z)])
-		out.store_line(",".join(row)+","+ ",".join(gaps))
+		var eta := 0.0
+		var bias := 0.0
+		for leg in s.legs:
+			if leg.forecast:
+				eta = 1000.0 * leg.eta
+				bias = 100.0 * leg.stride
+		out.store_line(",".join(row)+","+ ",".join(gaps)+",%.3f,%.2f,%.4f" % [eta,bias,s.preview.transfer.length()*100])
 	if enabled and role in ["up","down","paving","ramp"]:
 		print(role," peak intrusion cm ",max_burial*100)
 		check(max_burial < 0.05,role+" excessive penetration")

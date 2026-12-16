@@ -1,4 +1,4 @@
-# Fieldlab 06 · Gait mechanics
+# Fieldlab 07 · Predictive movement
 
 Open project.godot in Godot 4.8 and press F5. The mannequin starts at
 the left end of the teal stairs. Hold D to climb. With four stairs, keep
@@ -87,3 +87,17 @@ contact regression runs with K off to preserve its control condition.
 
 Read [the mechanics notes](reports/MECHANICS.md) for the paired experiment,
 limitations, viewer and reproduction steps.
+
+## 07 · Predictive movement
+
+Start with K assistance on. Toggle H to compare the reactive solver with
+the new prediction layer. P shows remaining forecast time and selected
+stride bias during the swing. Press C for flat ground and hold Shift + D.
+Reverse, release or jump during a step. V zooms in. R restores four steps.
+The H toggle does not change input, collision or travel speed.
+
+    godot --headless --fixed-fps 60 --script tests/interrupt.gd
+
+Read [the prediction notes](reports/PREDICTION.md) for the paired experiment.
+The historical build 06 measurements in MECHANICS.md describe the earlier
+comparison. In this build, off and on refer to H with K enabled in both.
