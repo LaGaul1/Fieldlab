@@ -1,4 +1,4 @@
-# Fieldlab 04 · Animation lab
+# Fieldlab 05 · Foot contact lab
 
 Open project.godot in Godot 4.8 and press F5. The mannequin starts at
 the left end of the teal stairs. Hold D to climb. With four stairs, keep
@@ -64,3 +64,15 @@ See [the motion plan](motion/PLAN.md) for provenance, measured limitations,
 source acquisition, regeneration, tests and the next development steps.
 The compiled actor and library are included. No external downloads are
 needed to play. Keep MotionSources outside the Godot project.
+
+## 05 · Contact analysis
+
+Clear with C, enable the drift readout with P and hold D. Press Home and J
+to repeat with the trial jog rate. J only changes jog playback. V zooms in.
+For lateral motion, hold F with W or S. See [measurements](reports/CONTACT.md).
+
+    godot --headless --fixed-fps 60 --script tests/contact.gd
+
+The terminal prints the path to the new JSON file. To choose a destination,
+append -- followed by an absolute output filename. The captured baseline
+and trial data are in reports/contacts.json.
