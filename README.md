@@ -1,14 +1,50 @@
-# Fieldlab
-Human AI collaborative creation engine.
+# Fieldlab 03 · Movement lab
 
-## 01 · Stair test
+Open project.godot in Godot 4.8 and press F5. The amber marker starts at
+the left end of the teal stairs. Hold D to climb. With four stairs, keep
+walking to drop onto the platform. Press Home, toggle G and repeat to
+compare the guarded stop. Jumping deliberately bypasses the guard.
 
-Open project.godot in Godot 4.8 and press F5. Right adds a step, Left removes one, Space clears the platform and R restores four steps.
+| Action | Input |
+| --- | --- |
+| Walk | WASD or first gamepad left stick |
+| Jump | Space or Xbox A |
+| Toggle edge guard | G (off by default) |
+| Add or remove a stair | Right or Left arrow |
+| Clear stairs / restore four | C / R |
+| Return to start | Home |
 
-The keyboard and the automated test both call set_step_count(count) on the lab scene. Counts outside 0–8 are rejected. Each column is one metre deep along X and the rise is 30 cm.
+From the start, move up with W to the blue ramp or down with S to the
+orange paving. Move right to cross either lane. Walk back down to compare
+descent. Editing the stairs resets the walker. Falling below the course
+also returns it to the start. Space previously cleared stairs in build 02.
 
-Run from the project root with Godot on PATH.
+## Controller contract
+
+Attach walker.gd to an upright, unscaled CharacterBody3D with its origin
+at the feet. It builds a 0.46 × 1.70 × 0.46 m box collider and a smoothed
+capsule visual. Call reset(world_position) at a clear spawn. Each physics
+tick call drive(Vector2(world_x, world_z), jump_pressed_this_tick, delta).
+Use grounded for support state. The lab and tests use the same entry point.
+The lab owns inputs, terrain, respawn and the stair editor.
+
+Ground motion sweeps the body, attempts up to 34 cm of lift when blocked,
+and checks support up to 34 cm below the original height. Walkable surfaces
+are limited to about 45°. Walking speed is 2.5 m/s horizontally. Air motion
+uses Godot move_and_slide with gravity and full horizontal steering.
+The guard checks the whole footprint so part of the body may overhang.
+It only applies to grounded walking. Static terrain is the current target.
+Moving platforms, animated feet and camera-relative steering remain untested.
+
+## Regression tests
+
+Run from the project root with Godot 4.8 on PATH. Failures exit nonzero.
 
     godot --headless --script tests/smoke.gd
+    godot --headless --fixed-fps 60 --script tests/traversal.gd
+    godot --headless --fixed-fps 60 --script tests/movement.gd
 
-The test checks initial state and count limits, then casts eight downward rays after each resize to 8, 3, 0 and 4 steps. Empty columns must hit the platform. A failure exits with code 1. This checks geometry and collision removal. Character traversal and visual quality need separate tests.
+Smoke checks editor bounds and 32 collision probes. Traversal checks the
+flat lane, every tread in both directions at counts 1–8, edge guard and reset.
+Movement checks both side lanes, free fall, landing, wall blocking and sliding,
+diagonal speed, jump gating, low clearance, ceiling contact and a 60° incline.
