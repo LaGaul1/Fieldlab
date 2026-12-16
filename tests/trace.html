@@ -1,21 +1,21 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fieldlab 06 · Gait inspector</title>
+<title>Fieldlab 07 · Landing inspector</title>
 <style>
 *{box-sizing:border-box}body{background:#0b1520;color:#edf3f8;margin:0;font:16px system-ui}main{max-width:1060px;margin:auto;padding:28px 20px}small,footer{color:#a5bccc;font-size:14px;line-height:1.6}header,section{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:30px;letter-spacing:-1px;margin:5px 0 15px}b{color:#59e4ce}strong{color:#ffb56c}select,button{background:#182b3b;color:#f5fafc;border:1px solid #3b5668;border-radius:7px;font:inherit;padding:8px}button{cursor:pointer}canvas{width:100%;display:block;margin:10px 0;background:#101f2d;border-radius:10px}input{accent-color:#59e4ce;flex:1;min-width:100px}output{font:14px monospace}section{margin:14px 0}footer{margin-top:20px}label{font-size:14px;color:#adbfca}
 </style>
-<main><header><div><small>FIELDLAB  /  06 &nbsp; · &nbsp; 60 HZ CAPTURE</small><h1>Gait inspector</h1></div><select aria-label="Test" id="test"></select></header>
-<section><span><strong>Original</strong> &nbsp; / &nbsp; <b>Assisted</b></span><small>Left leg solid · Right leg dashed · Diamond marks estimated mass center</small></section>
+<main><header><div><small>FIELDLAB  /  07 &nbsp; · &nbsp; 60 HZ CAPTURE</small><h1>Landing inspector</h1></div><select aria-label="Test" id="test"></select></header>
+<section><span><strong>Reactive</strong> &nbsp; / &nbsp; <b>Predictive</b></span><small>Left leg solid · Right leg dashed · Diamond marks estimated mass center</small></section>
 <canvas id="pose" width="1100" height="360"></canvas>
 <section><button id="play">Play ¼×</button><input id="bar" aria-label="Frame" type="range" min="0"><output id="time"></output></section>
 <section><select aria-label="Metric" id="metric"></select><output id="values"></output></section>
 <canvas id="chart" width="1100" height="215"></canvas>
-<footer>Scrub or use the arrow keys to inspect a frame. The body follows the controller horizontally. Short ground marks show the surfaces sampled at each heel and ball. The trace covers up to four seconds around the cursor. Overlapping traces appear teal. Missing support estimates leave gaps. The load split, moment and friction curves use a simplified mass model. They are estimates for comparing poses, not measured forces. See the mechanics notes for assumptions.</footer></main>
+<footer>Scrub or use the arrow keys to inspect a frame. The body follows the controller horizontally. Short ground marks show the surfaces sampled at each heel and ball. The trace covers up to four seconds around the cursor. Overlapping traces appear teal. Missing support estimates leave gaps. The load split, moment and friction curves use a simplified mass model. They are estimates for comparing poses, not measured forces. Zero forecast time means no pending landing. Energy variation measures changes in modeled segment energy. See the prediction notes for assumptions.</footer></main>
 <script>
 const frames=/*FRAMES*/;
 const el=id=>document.getElementById(id), test=el('test'),metric=el('metric'),bar=el('bar');
-const labels=['Left heel clearance · cm','Left ball clearance · cm','Right heel clearance · cm','Right ball clearance · cm','Ankle acceleration · m/s²','Left knee bend · °','Right knee bend · °','Right support share · 0–1','Yaw inertia / mass · m²','Left knee moment · N·m/kg','Right knee moment · N·m/kg','Level friction demand · ratio','Unreached target · cm','Balance offset · cm','Angular momentum / mass · m²/s'];
+const labels=['Left heel clearance · cm','Left ball clearance · cm','Right heel clearance · cm','Right ball clearance · cm','Ankle acceleration · m/s²','Left knee bend · °','Right knee bend · °','Right support share · 0–1','Yaw inertia / mass · m²','Left knee moment · N·m/kg','Right knee moment · N·m/kg','Level friction demand · ratio','Unreached target · cm','Balance offset · cm','Angular momentum / mass · m²/s','Ankle jerk · m/s³','Angular momentum rate / mass · m²/s²','Energy variation · W/kg','Forecast horizon · ms','Stride bias · cm','Pelvis transfer · cm'];
 const names=['Walk · 1 m/s','Jog · 2.5 m/s','Slow walk · 0.6 m/s','Fast walk · 1.5 m/s','Stair ascent','Stair descent','Ramp ascent','Uneven paving','Backpedal · control','Strafe · control','Stop, turn and jump'];
-Object.keys(frames).forEach((k,i)=>test.add(new Option(names[i],k)));labels.forEach((v,i)=>metric.add(new Option(v,i+30)));metric.value=34;
+Object.keys(frames).forEach((k,i)=>test.add(new Option(names[i],k)));labels.forEach((v,i)=>metric.add(new Option(v,i+30)));metric.value=45;
 const colors=['#ffb56c','#59e4ce'], modes=['off','on'];
 let timer;
 function draw(){
@@ -29,7 +29,7 @@ let values=[];
 modes.forEach((m,n)=>{
 const v=set[m][i], col=colors[n], scale= test.value==='stop_turn_jump'?107:155;
 const X=k=>275+550*n+(v[k]-v[0])*scale,Y=k=>291-(v[k+1]-v[1])*scale;
-ctx.fillStyle=col;ctx.font='bold 17px system-ui';ctx.fillText(n?'ASSISTED':'ORIGINAL',22+550*n,29);
+ctx.fillStyle=col;ctx.font='bold 17px system-ui';ctx.fillText(n?'PREDICTIVE':'REACTIVE',22+550*n,29);
 for(let z=0;z<4;z++){
 let k=[8,10,18,20][z],y=Y(k)+v[30+z]*scale/100;
 line(ctx,X(k)-16,y,X(k)+16,y,'#acc5d7',3)}

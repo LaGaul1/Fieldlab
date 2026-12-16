@@ -69,7 +69,10 @@ def mechanics(df):
         knee[s+'_moment_Nm_kg'] = G * load * norm(p[s+'k'][:,[0,2]]-contact)
     friction = norm(acc[:,[0,2]])/np.where(G+acc[:,1] > G*.2,G+acc[:,1],np.nan)
     friction[np.isnan(right)] = np.nan
-    return pd.DataFrame(dict(com_x=center[:,0],com_y=center[:,1],com_z=center[:,2],
+    jerk = np.maximum(*[norm(rate(rate(rate(smooth(p[s+'a']))))) for s in 'lr'])
+    # Sum the absolute per-segment changes so opposite limbs cannot cancel.
+    energy = sum(np.abs(rate(G*smooth(x)[:,1] + 0.5*norm(rate(smooth(x)))**2))*m for m,x in masses)
+    return pd.DataFrame(dict(ankle_jerk=jerk,angular_rate=norm(rate(angular)),energy_rate=energy,com_x=center[:,0],com_y=center[:,1],com_z=center[:,2],
         speed_m_s=norm(vel),accel_m_s2=norm(acc),yaw_inertia_m2=inertia,
         angular_momentum_m2_s=norm(angular),right_fraction=right,balance_offset_m=norm(c-point),
         level_friction_demand=friction,ankle_accel_m_s2=np.maximum(*[norm(rate(rate(smooth(p[s+'a'])))) for s in 'lr']),
@@ -78,6 +81,7 @@ def mechanics(df):
 def analyze(src,dest):
     dest.mkdir(exist_ok=True,parents=True)
     data = pd.read_csv(src)
+    control = pd.read_csv(Path(__file__).resolve().parents[1]/"reports"/"control06.csv")
     summaries,events,frames = [],[],[]
     for case,trial in data.groupby('case',sort=False):
         pair = [trial[trial['mode']==mode].reset_index(drop=True) for mode in ['off','on']]
@@ -85,7 +89,8 @@ def analyze(src,dest):
         slips = []
         if case!='stop_turn_jump':
             for mark in MARKS:
-                for i,j in windows(pair[0][mark+'_gap'].to_numpy()):
+                for entry in control[(control["case"]==case)&(control["marker"]==mark)].itertuples():
+                    i,j = entry.start,entry.end+1
                     distances = []
                     for df in pair:
                         x = xyz(df.iloc[i:j],mark)[:,[0,2]]
@@ -101,15 +106,20 @@ def analyze(src,dest):
             summaries.append([case,('off','on')[mode],len(slips),*q,max(0,-gaps.min()*100),
                 100*(np.abs(gaps)<=.04).any(1).mean(),100*df.reach_error.max(),
                 subset.ankle_accel_m_s2.quantile(.95),subset.ankle_accel_m_s2.max(),
-                subset.balance_offset_m.median()*100])
-    report = pd.DataFrame(summaries,columns='case mode windows median_cm p95_cm burial_cm near_pct reach_error_cm ankle_a95 ankle_peak balance_cm'.split())
+                subset.balance_offset_m.median()*100,subset.ankle_jerk.quantile(.95),
+                subset.angular_rate.quantile(.95),subset.energy_rate.mean()])
+    report = pd.DataFrame(summaries,columns='case mode windows median_cm p95_cm burial_cm near_pct reach_error_cm ankle_a95 ankle_peak balance_cm jerk95 angular_rate95 mean_energy_rate'.split())
     print(report.round(2).to_string(index=False))
     report.to_csv(dest/'summary.csv',index=False,float_format='%.5f')
-    pd.DataFrame(events,columns='case marker start end original_cm assisted_cm'.split()).to_csv(dest/'matched.csv',index=False,float_format='%.5f')
+    pd.DataFrame(events,columns='case marker start end reactive_cm predictive_cm'.split()).to_csv(dest/'matched.csv',index=False,float_format='%.5f')
     pd.concat(frames).to_csv(dest/'mechanics.csv',index=False,float_format='%.6f')
     for role in ['walk','jog','slow','fast']:
         a,b = report[report['case']==role].itertuples(index=False)
-        assert b.windows>=10 and b.median_cm<a.median_cm,role
+        assert b.windows>=10 and b.median_cm<3,role
+        if role != 'jog':
+            assert b.jerk95<a.jerk95 and b.ankle_a95<a.ankle_a95,role
+    assert data.stride_bias_cm.abs().max()>0
+    assert data.forecast_ms.max()<=260.01
 
 if __name__=='__main__':
     analyze(sys.argv[1],Path(sys.argv[2]))

@@ -101,8 +101,16 @@ func _physics_process(delta: float) -> void:
 		camera.position = target + Vector3(2, 2, 6)
 		camera.look_at(target)
 		camera.size = 4.5
-	status.text = "FIELDLAB   /   06      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
+	status.text = "FIELDLAB   /   07      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
 		steps.size(), walker.skin.state.capitalize(), "ON" if walker.guard_edges else "OFF", walker.position.y]
+	var solver = walker.skin.stance
+	var active: bool = walker.skin.assisted and solver.predictive
+	status.text = status.text.trim_suffix("\n") + ("     ·     H Preview on\n" if active else "     ·     H Preview off\n")
+	if probe and active:
+		for i in 2:
+			var leg: Dictionary = solver.legs[i]
+			if leg.forecast:
+				overlay.text += "\n%s landing in %.0f ms    Stride bias %+.0f cm" % ["Left" if i == 0 else "Right",1000*leg.eta,100*leg.stride]
 	status.text += "K Legs %s   P Drift   J Jog %s   " % ["on" if walker.skin.assisted else "off","trial" if walker.skin.trial_jog else "original"]
 	status.text += "WASD Move   F Face   Shift Walk   Space Jump   V View   G Guard   ←→ Steps   C Clear   R Reset   Home Start"
 
@@ -120,6 +128,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			KEY_P:
 				probe = null if probe else Contact.new(walker)
 				overlay.text = ""
+			KEY_H:
+				walker.skin.stance.predictive = not walker.skin.stance.predictive
+				walker.skin.stance.clear()
+				if probe:
+					probe = Contact.new(walker)
 			KEY_K:
 				walker.skin.assisted = not walker.skin.assisted
 				walker.skin.stance.clear()

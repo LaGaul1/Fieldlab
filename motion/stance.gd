@@ -1,6 +1,8 @@
 extends RefCounted
 
 # Poses are read in world metres. Only the visual skeleton is modified.
+var preview := preload("res://motion/preview.gd").new()
+var predictive := true
 var sk: Skeleton3D
 var actor: CharacterBody3D
 var legs := []
@@ -15,7 +17,7 @@ func _init(body: CharacterBody3D):
 	sk = body.find_children("*","Skeleton3D",true,false)[0]
 	pelvis = sk.find_bone("pelvis")
 	for side in ["l","r"]:
-		var leg := {}
+		var leg := {"offset":0.0 if side=="l" else 0.5}
 		for part in ["thigh","calf","foot","ball"]:
 			leg[part] = sk.find_bone(part + "_" + side)
 		for part in ["foot","ball"]:
@@ -34,12 +36,16 @@ func restore():
 func clear():
 	restore()
 	drop = 0
+	preview.reset()
 	last_clip = ""
 	for leg in legs:
 		leg.pivot = ""
 		leg.shift = Vector3.ZERO
 		leg.lift = 0.0
 		leg.phase = "free"
+		leg.forecast = false
+		leg.stride = 0.0
+		leg.preview_shift = Vector3.ZERO
 		leg.error = 0.0
 		leg.previous = null
 
@@ -63,6 +69,8 @@ func plan(leg: Dictionary, clip: String, delta: float, travel: Vector3):
 	var heel := marker(leg,"foot")
 	var ball := marker(leg,"ball")
 	var base := sk.global_position.y
+	if predictive:
+		preview.predict(self,leg,clip,heel)
 	var ankle := point(leg.foot)
 	var low := minf(heel.y,ball.y) - base
 	var speed := Vector3(travel.x,0,travel.z).length() / delta
@@ -86,7 +94,10 @@ func plan(leg: Dictionary, clip: String, delta: float, travel: Vector3):
 			leg.shift = shift
 	if not eligible:
 		leg.pivot = ""
+		if predictive and leg.forecast:
+			leg.shift -= leg.preview_shift
 		leg.shift = leg.shift.move_toward(Vector3.ZERO,delta * 1.25)
+	leg.preview_shift = Vector3.ZERO
 	leg.phase = ("toe" if pivot == "ball" else "heel") if eligible else "swing"
 	var h := heel + Vector3(leg.shift)
 	var b := ball + Vector3(leg.shift)
@@ -112,6 +123,10 @@ func plan(leg: Dictionary, clip: String, delta: float, travel: Vector3):
 		var ahead := floor_y(b + Vector3(travel.x,0,travel.z).normalized() * 0.12) - b.y
 		if ahead > 0 and ahead < 0.39:
 			lift = maxf(lift,ahead + 0.018)
+	if predictive and not eligible:
+		var before: Vector3 = leg.shift
+		lift = preview.prepare(leg,heel,ball,lift,clip)
+		leg.preview_shift = leg.shift - before
 	leg.lift = move_toward(leg.lift,lift,delta * 3.8)
 	leg.target = ankle + Vector3(leg.shift) + Vector3.UP * float(leg.lift)
 	var hip := point(leg.thigh)
@@ -119,10 +134,17 @@ func plan(leg: Dictionary, clip: String, delta: float, travel: Vector3):
 	leg.reach = hip.distance_to(knee) + knee.distance_to(ankle) - 0.002
 
 
-func apply(clip: String, grounded: bool, delta: float, travel: Vector3):
+func apply(clip: String, grounded: bool, delta: float, travel: Vector3, player: AnimationPlayer):
 	if not grounded or clip not in ["walk","jog","idle"]:
 		clear()
 		return
+	if predictive:
+		preview.begin(clip,delta,travel,player)
+		if preview.cancelled:
+			for leg in legs:
+				leg.pivot = ""
+				leg.shift = Vector3.ZERO
+				leg.previous = null
 	if last_clip != clip:
 		for leg in legs:
 			leg.pivot = ""
@@ -139,7 +161,8 @@ func apply(clip: String, grounded: bool, delta: float, travel: Vector3):
 		need = maxf(need,v.y - sqrt(maxf(0,reach*reach - v.x*v.x - v.z*v.z)))
 	drop = move_toward(drop,minf(need,0.14),delta * 1.4)
 	var parent := sk.get_bone_global_pose(sk.get_bone_parent(pelvis))
-	var local := (sk.global_transform.basis * parent.basis).inverse() * (Vector3.DOWN * drop)
+	var transfer := preview.lean(legs,delta) if predictive else Vector3.ZERO
+	var local := (sk.global_transform.basis * parent.basis).inverse() * (Vector3.DOWN * drop + transfer)
 	sk.set_bone_pose_position(pelvis,sk.get_bone_pose_position(pelvis) + local)
 	for leg in legs:
 		solve(leg)

@@ -72,6 +72,6 @@ func update_pose(displacement: Vector3, supported: bool, vertical_speed: float, 
 		_: player.speed_scale = 1.0
 	player.advance(delta)
 	if assisted:
-		stance.apply(state,supported,delta,displacement)
+		stance.apply(state,supported,delta,displacement,player)
 	else:
 		stance.clear()
