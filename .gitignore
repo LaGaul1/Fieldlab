@@ -1,0 +1,6 @@
+.godot/
+build/
+export_credentials.cfg
+.env
+.env.*
+*.keystore
