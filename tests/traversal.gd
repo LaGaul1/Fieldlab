@@ -31,15 +31,16 @@ func run() -> void:
 	# Continue past the final tread toward a drop larger than STEP.
 	if not await cross_to(body, 3.5, 2.4):
 		return
+	body.guard_edges = true
 	for tick in range(40):
 		await physics_frame
-		body.walk(1, 1.0 / 60)
+		body.drive(Vector2.RIGHT, false, 1.0 / 60)
 	if body.position.x < 4.0 or body.position.x > 4.24 or absf(body.position.y - 2.4) > 0.005:
 		push_error("Unsupported edge at %s" % body.position)
 		quit(1)
 		return
 	lab.set_step_count(0)
-	if body.position != body.START:
+	if body.position != lab.START:
 		push_error("Resize failed to reset walker")
 		quit(1)
 		return
@@ -56,7 +57,7 @@ func cross_to(body, x: float, y: float) -> bool:
 				return true
 			break
 		var before: Vector3 = body.position
-		body.walk(signf(dx), minf(1.0 / 60, absf(dx) / body.SPEED))
+		body.drive(Vector2(signf(dx), 0), false, minf(1.0 / 60, absf(dx) / body.SPEED))
 		if absf(body.position.y - before.y) > 0.34 or absf(x - body.position.x) >= absf(dx):
 			break
 	push_error("Expected (%s, %s), got %s" % [x, y, body.position])
