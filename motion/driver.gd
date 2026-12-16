@@ -3,6 +3,7 @@ extends Node3D
 # Physics owns motion. The actor observes actual displacement, including
 # wall stops, and never writes the position of its CharacterBody3D parent.
 const ACTOR := preload("res://motion/actor.scn")
+var trial_jog := false
 var face_right := false
 var player: AnimationPlayer
 var state := ""
@@ -60,7 +61,7 @@ func update_pose(displacement: Vector3, supported: bool, vertical_speed: float, 
 		"kay/back": player.speed_scale = clampf(speed / 1.4, 0.4, 1.8)
 		"kay/left", "kay/right": player.speed_scale = clampf(speed / 2.5, 0.4, 1.5)
 		"walk": player.speed_scale = clampf(speed / 0.94, 0.35, 1.8)
-		"jog": player.speed_scale = clampf(speed / 4.65, 0.35, 1.5)
+		"jog": player.speed_scale = clampf(speed / (5.6 if trial_jog else 4.65), 0.35, 1.5)
 		"takeoff": player.speed_scale = 2.5
 		"land": player.speed_scale = 2.4
 		_: player.speed_scale = 1.0

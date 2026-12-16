@@ -4,6 +4,9 @@ const MAX_STEPS := 8
 const START := Vector3(-4.8, 0.002, 0)
 var camera := Camera3D.new()
 var close_view := false
+const Contact := preload("res://motion/contact.gd")
+var probe
+var overlay := Label.new()
 var jumping := false
 var steps: Array[StaticBody3D] = []
 var walker := preload("res://walker.gd").new()
@@ -25,8 +28,19 @@ func _ready() -> void:
 	add_child(walker)
 	add_child(status)
 	status.position = Vector2(28, 24)
-	status.add_theme_font_size_override("font_size", 17)
+	status.add_theme_font_size_override("font_size", 15)
+	add_child(overlay)
+	overlay.position = Vector2(28,75)
+	overlay.add_theme_font_size_override("font_size",17)
+	overlay.add_theme_color_override("font_color",Color("ffda90"))
+	overlay.add_theme_constant_override("outline_size",5)
 	set_step_count(4)
+
+
+func restart():
+	walker.reset(START)
+	if probe:
+		probe = Contact.new(walker)
 
 
 func set_step_count(count: int) -> bool:
@@ -41,7 +55,7 @@ func set_step_count(count: int) -> bool:
 		var height := (i + 1) * 0.3
 		var tint := Color("39bfb6") if i % 2 == 0 else Color("78dcd0")
 		steps.append(_box(Vector3(1, height, 2), Vector3(i - 3.5, height / 2, 0), tint))
-	walker.reset(START)
+	restart()
 	return true
 
 
@@ -72,14 +86,24 @@ func _physics_process(delta: float) -> void:
 	walker.drive(axis, jump and not jumping, delta)
 	jumping = jump
 	if walker.position.y < -4:
-		walker.reset(START)
+		restart()
+	if probe:
+		probe.sample(delta,walker.grounded)
+		var lines := PackedStringArray()
+		for key in probe.marks:
+			var mark: Dictionary = probe.marks[key]
+			lines.append("%s  %s" % [key, "%.1f cm" % (100 * mark.drift) if mark.down else "—"])
+		overlay.text = "Near-ground drift   ·   " + "    ".join(lines)
+		if not probe.last.is_empty():
+			overlay.text += "\nLast complete interval    %s    %.1f cm    %.2f s" % [probe.last.marker,probe.last.cm,probe.last.duration]
 	if close_view:
 		var target := walker.position + Vector3.UP
 		camera.position = target + Vector3(2, 2, 6)
 		camera.look_at(target)
 		camera.size = 4.5
-	status.text = "FIELDLAB   /   04      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
+	status.text = "FIELDLAB   /   05      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
 		steps.size(), walker.skin.state.capitalize(), "ON" if walker.guard_edges else "OFF", walker.position.y]
+	status.text += "P Drift   J Jog %s   " % ("trial" if walker.skin.trial_jog else "original")
 	status.text += "WASD Move   F Face right   Shift Walk   Space Jump   V View   G Guard   ← → Stairs   C Clear   R Restore   Home Restart"
 
 
@@ -92,7 +116,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 					camera.position = Vector3(0, 13, 11)
 					camera.look_at(Vector3.UP)
 					camera.size = 12.5
-			KEY_HOME: walker.reset(START)
+			KEY_HOME: restart()
+			KEY_P:
+				probe = null if probe else Contact.new(walker)
+				overlay.text = ""
+			KEY_J:
+				walker.skin.trial_jog = not walker.skin.trial_jog
+				if probe:
+					probe = Contact.new(walker)
 			KEY_RIGHT: set_step_count(steps.size() + 1)
 			KEY_LEFT: set_step_count(steps.size() - 1)
 			KEY_R: set_step_count(4)
