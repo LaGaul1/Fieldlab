@@ -101,10 +101,10 @@ func _physics_process(delta: float) -> void:
 		camera.position = target + Vector3(2, 2, 6)
 		camera.look_at(target)
 		camera.size = 4.5
-	status.text = "FIELDLAB   /   05      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
+	status.text = "FIELDLAB   /   06      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
 		steps.size(), walker.skin.state.capitalize(), "ON" if walker.guard_edges else "OFF", walker.position.y]
-	status.text += "P Drift   J Jog %s   " % ("trial" if walker.skin.trial_jog else "original")
-	status.text += "WASD Move   F Face right   Shift Walk   Space Jump   V View   G Guard   ← → Stairs   C Clear   R Restore   Home Restart"
+	status.text += "K Legs %s   P Drift   J Jog %s   " % ["on" if walker.skin.assisted else "off","trial" if walker.skin.trial_jog else "original"]
+	status.text += "WASD Move   F Face   Shift Walk   Space Jump   V View   G Guard   ←→ Steps   C Clear   R Reset   Home Start"
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -120,6 +120,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			KEY_P:
 				probe = null if probe else Contact.new(walker)
 				overlay.text = ""
+			KEY_K:
+				walker.skin.assisted = not walker.skin.assisted
+				walker.skin.stance.clear()
+				if probe:
+					probe = Contact.new(walker)
 			KEY_J:
 				walker.skin.trial_jog = not walker.skin.trial_jog
 				if probe:

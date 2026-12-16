@@ -1,4 +1,4 @@
-# Fieldlab 05 · Foot contact lab
+# Fieldlab 06 · Gait mechanics
 
 Open project.godot in Godot 4.8 and press F5. The mannequin starts at
 the left end of the teal stairs. Hold D to climb. With four stairs, keep
@@ -76,3 +76,14 @@ For lateral motion, hold F with W or S. See [measurements](reports/CONTACT.md).
 The terminal prints the path to the new JSON file. To choose a destination,
 append -- followed by an absolute output filename. The captured baseline
 and trial data are in reports/contacts.json.
+
+## 06 · Gait mechanics
+
+K toggles leg assistance. It starts enabled for forward walking, jogging and
+idle. C clears the stairs. Hold Shift + D to walk, press V for a close view,
+and use Home to restart before comparing K off and K on. P shows near-ground
+drift and J still controls the separate cadence experiment. The earlier
+contact regression runs with K off to preserve its control condition.
+
+Read [the mechanics notes](reports/MECHANICS.md) for the paired experiment,
+limitations, viewer and reproduction steps.

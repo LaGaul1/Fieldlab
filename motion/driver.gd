@@ -3,6 +3,8 @@ extends Node3D
 # Physics owns motion. The actor observes actual displacement, including
 # wall stops, and never writes the position of its CharacterBody3D parent.
 const ACTOR := preload("res://motion/actor.scn")
+var assisted := true
+var stance
 var trial_jog := false
 var face_right := false
 var player: AnimationPlayer
@@ -18,10 +20,12 @@ func _ready() -> void:
 	player = actor.get_node("AnimationPlayer")
 	player.add_animation_library("kay",preload("res://motion/lateral.tres"))
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	stance = preload("res://motion/stance.gd").new(get_parent())
 	reset_pose()
 
 
 func reset_pose() -> void:
+	stance.clear()
 	airborne = 0
 	elapsed = 0
 	rotation.y = PI / 2
@@ -31,6 +35,7 @@ func reset_pose() -> void:
 
 
 func update_pose(displacement: Vector3, supported: bool, vertical_speed: float, delta: float) -> void:
+	stance.restore()
 	var planar := Vector2(displacement.x, displacement.z)
 	var speed := planar.length() / delta
 	if face_right:
@@ -66,3 +71,7 @@ func update_pose(displacement: Vector3, supported: bool, vertical_speed: float, 
 		"land": player.speed_scale = 2.4
 		_: player.speed_scale = 1.0
 	player.advance(delta)
+	if assisted:
+		stance.apply(state,supported,delta,displacement)
+	else:
+		stance.clear()

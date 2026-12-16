@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fieldlab 06 · Gait inspector</title>
+<style>
+*{box-sizing:border-box}body{background:#0b1520;color:#edf3f8;margin:0;font:16px system-ui}main{max-width:1060px;margin:auto;padding:28px 20px}small,footer{color:#a5bccc;font-size:14px;line-height:1.6}header,section{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:30px;letter-spacing:-1px;margin:5px 0 15px}b{color:#59e4ce}strong{color:#ffb56c}select,button{background:#182b3b;color:#f5fafc;border:1px solid #3b5668;border-radius:7px;font:inherit;padding:8px}button{cursor:pointer}canvas{width:100%;display:block;margin:10px 0;background:#101f2d;border-radius:10px}input{accent-color:#59e4ce;flex:1;min-width:100px}output{font:14px monospace}section{margin:14px 0}footer{margin-top:20px}label{font-size:14px;color:#adbfca}
+</style>
+<main><header><div><small>FIELDLAB  /  06 &nbsp; · &nbsp; 60 HZ CAPTURE</small><h1>Gait inspector</h1></div><select aria-label="Test" id="test"></select></header>
+<section><span><strong>Original</strong> &nbsp; / &nbsp; <b>Assisted</b></span><small>Left leg solid · Right leg dashed · Diamond marks estimated mass center</small></section>
+<canvas id="pose" width="1100" height="360"></canvas>
+<section><button id="play">Play ¼×</button><input id="bar" aria-label="Frame" type="range" min="0"><output id="time"></output></section>
+<section><select aria-label="Metric" id="metric"></select><output id="values"></output></section>
+<canvas id="chart" width="1100" height="215"></canvas>
+<footer>Scrub or use the arrow keys to inspect a frame. The body follows the controller horizontally. Short ground marks show the surfaces sampled at each heel and ball. The trace covers up to four seconds around the cursor. Overlapping traces appear teal. Missing support estimates leave gaps. The load split, moment and friction curves use a simplified mass model. They are estimates for comparing poses, not measured forces. See the mechanics notes for assumptions.</footer></main>
+<script>
+const frames=/*FRAMES*/;
+const el=id=>document.getElementById(id), test=el('test'),metric=el('metric'),bar=el('bar');
+const labels=['Left heel clearance · cm','Left ball clearance · cm','Right heel clearance · cm','Right ball clearance · cm','Ankle acceleration · m/s²','Left knee bend · °','Right knee bend · °','Right support share · 0–1','Yaw inertia / mass · m²','Left knee moment · N·m/kg','Right knee moment · N·m/kg','Level friction demand · ratio','Unreached target · cm','Balance offset · cm','Angular momentum / mass · m²/s'];
+const names=['Walk · 1 m/s','Jog · 2.5 m/s','Slow walk · 0.6 m/s','Fast walk · 1.5 m/s','Stair ascent','Stair descent','Ramp ascent','Uneven paving','Backpedal · control','Strafe · control','Stop, turn and jump'];
+Object.keys(frames).forEach((k,i)=>test.add(new Option(names[i],k)));labels.forEach((v,i)=>metric.add(new Option(v,i+30)));metric.value=34;
+const colors=['#ffb56c','#59e4ce'], modes=['off','on'];
+let timer;
+function draw(){
+const set=frames[test.value],i=+bar.value,j=+metric.value;
+el('time').textContent='Frame '+i+'  /  '+(i/60).toFixed(2)+' s';
+const ctx=el('pose').getContext('2d');ctx.clearRect(0,0,1100,360);
+function line(c,x,y,u,v,color,w=1){c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()}
+for(let x=0;x<1100;x+=55)line(ctx,x,0,x,360,'#1b3141');
+for(let y=16;y<360;y+=55)line(ctx,0,y,1100,y,'#1b3141');
+let values=[];
+modes.forEach((m,n)=>{
+const v=set[m][i], col=colors[n], scale= test.value==='stop_turn_jump'?107:155;
+const X=k=>275+550*n+(v[k]-v[0])*scale,Y=k=>291-(v[k+1]-v[1])*scale;
+ctx.fillStyle=col;ctx.font='bold 17px system-ui';ctx.fillText(n?'ASSISTED':'ORIGINAL',22+550*n,29);
+for(let z=0;z<4;z++){
+let k=[8,10,18,20][z],y=Y(k)+v[30+z]*scale/100;
+line(ctx,X(k)-16,y,X(k)+16,y,'#acc5d7',3)}
+for(let t=0;t<2;t++){
+let k=2+t*10;ctx.setLineDash(t?[6,5]:[]);
+for(let [a,b] of [[k,k+2],[k+2,k+4],[k+4,k+6],[k+6,k+8],[k+4,k+8]])line(ctx,X(a),Y(a),X(b),Y(b),col,3);
+ctx.setLineDash([]);for(let a of [k,k+2,k+4,k+6,k+8]){ctx.beginPath();ctx.arc(X(a),Y(a),4,0,7);ctx.fill()}}
+for(let k of [22,24])line(ctx,X(k),Y(k),X(k+2),Y(k+2),col,4);
+ctx.beginPath();ctx.arc(X(26),Y(26)-9,13,0,7);ctx.stroke();
+ctx.fillStyle='white';ctx.fillText('◆',X(28)-7,Y(28)+5);
+values.push(v[j]==null?'—':v[j].toFixed(3))
+});
+el('values').textContent=values.join('  /  ');
+const c=el('chart').getContext('2d');c.clearRect(0,0,1100,215);
+let start=Math.max(0,Math.min(set.on.length-241,i-120)),end=Math.min(start+240,set.on.length-1);
+let a=modes.flatMap(m=>set[m].slice(start,end+1).map(v=>v[j])).filter(Number.isFinite);
+let lo=Math.min(0,...a),hi=Math.max(.01,...a),x=t=>85+(t-start)*990/(end-start),y=v=>175-(v-lo)*150/(hi-lo);
+c.font='16px monospace';c.fillStyle='#acc5d7';
+for(let v of [lo,(hi+lo)/2,hi]){line(c,85,y(v),1075,y(v),'#345063');c.fillText(v.toFixed(2),9,y(v)+5)}
+for(let k=0;k<=4;k++){let t=start+(end-start)*k/4;c.fillText((t/60).toFixed(2)+'s',x(t)-24,201)}
+modes.forEach((m,n)=>{for(let t=start+1;t<=end;t++){let u=set[m][t-1][j],v=set[m][t][j];if(u!=null&&v!=null)line(c,x(t-1),y(u),x(t),y(v),colors[n],2.6)}});
+line(c,x(i),12,x(i),180,'white',1.5)
+}
+function load(){bar.max=frames[test.value].on.length-1;bar.value=test.value==='up'?299:76;draw()}
+bar.oninput=metric.onchange=draw;test.onchange=load;
+el('play').onclick=()=>{if(timer){clearInterval(timer);timer=null;el('play').textContent='Play ¼×'}else{timer=setInterval(()=>{bar.value=(+bar.value+1)%(+bar.max+1);draw()},1000/15);el('play').textContent='Pause'}};
+load()
+</script></html>
