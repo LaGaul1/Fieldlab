@@ -2,6 +2,8 @@ extends Node3D
 
 const MAX_STEPS := 8
 const START := Vector3(-4.8, 0.002, 0)
+var camera := Camera3D.new()
+var close_view := false
 var jumping := false
 var steps: Array[StaticBody3D] = []
 var walker := preload("res://walker.gd").new()
@@ -9,7 +11,6 @@ var status := Label.new()
 
 
 func _ready() -> void:
-	var camera := Camera3D.new()
 	add_child(camera)
 	camera.position = Vector3(0, 13, 11)
 	camera.look_at(Vector3.UP)
@@ -24,7 +25,7 @@ func _ready() -> void:
 	add_child(walker)
 	add_child(status)
 	status.position = Vector2(28, 24)
-	status.add_theme_font_size_override("font_size", 20)
+	status.add_theme_font_size_override("font_size", 17)
 	set_step_count(4)
 
 
@@ -64,19 +65,33 @@ func _physics_process(delta: float) -> void:
 	var pad := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
 	if pad.length() > 0.18 and axis == Vector2.ZERO:
 		axis = pad.normalized() * inverse_lerp(0.18, 1.0, minf(pad.length(), 1.0))
+	if Input.is_physical_key_pressed(KEY_SHIFT):
+		axis *= 0.4
 	var jump := Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(0, JOY_BUTTON_A)
+	walker.skin.face_right = Input.is_physical_key_pressed(KEY_F)
 	walker.drive(axis, jump and not jumping, delta)
 	jumping = jump
 	if walker.position.y < -4:
 		walker.reset(START)
-	status.text = "FIELDLAB   /   03      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
-		steps.size(), "Ground" if walker.grounded else "Air", "ON" if walker.guard_edges else "OFF", walker.position.y]
-	status.text += "WASD  Move     Space  Jump     G  Guard     ← →  Stairs     C  Clear     R  Restore     Home  Restart"
+	if close_view:
+		var target := walker.position + Vector3.UP
+		camera.position = target + Vector3(2, 2, 6)
+		camera.look_at(target)
+		camera.size = 4.5
+	status.text = "FIELDLAB   /   04      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
+		steps.size(), walker.skin.state.capitalize(), "ON" if walker.guard_edges else "OFF", walker.position.y]
+	status.text += "WASD Move   F Face right   Shift Walk   Space Jump   V View   G Guard   ← → Stairs   C Clear   R Restore   Home Restart"
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_pressed() and not event.is_echo():
 		match event.keycode:
+			KEY_V:
+				close_view = not close_view
+				if not close_view:
+					camera.position = Vector3(0, 13, 11)
+					camera.look_at(Vector3.UP)
+					camera.size = 12.5
 			KEY_HOME: walker.reset(START)
 			KEY_RIGHT: set_step_count(steps.size() + 1)
 			KEY_LEFT: set_step_count(steps.size() - 1)

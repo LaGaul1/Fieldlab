@@ -1,6 +1,6 @@
-# Fieldlab 03 · Movement lab
+# Fieldlab 04 · Animation lab
 
-Open project.godot in Godot 4.8 and press F5. The amber marker starts at
+Open project.godot in Godot 4.8 and press F5. The mannequin starts at
 the left end of the teal stairs. Hold D to climb. With four stairs, keep
 walking to drop onto the platform. Press Home, toggle G and repeat to
 compare the guarded stop. Jumping deliberately bypasses the guard.
@@ -48,3 +48,19 @@ Smoke checks editor bounds and 32 collision probes. Traversal checks the
 flat lane, every tread in both directions at counts 1–8, edge guard and reset.
 Movement checks both side lanes, free fall, landing, wall blocking and sliding,
 diagonal speed, jump gating, low clearance, ceiling contact and a 60° incline.
+
+## 04 · Motion review
+
+Press V for a closer view. Press C for a flat runway. Hold Shift + D
+to walk and release Shift to jog. Press Space to test the jump sequence.
+At the start, walk toward the middle first. Hold F to face screen right,
+then try A to backpedal or W / S to strafe. Release F for free steering.
+These three transferred clips are experimental. The ground controller,
+collision size and original gamepad movement remain unchanged.
+
+    godot --headless --fixed-fps 60 --script tests/animation.gd
+
+See [the motion plan](motion/PLAN.md) for provenance, measured limitations,
+source acquisition, regeneration, tests and the next development steps.
+The compiled actor and library are included. No external downloads are
+needed to play. Keep MotionSources outside the Godot project.

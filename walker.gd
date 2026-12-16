@@ -8,7 +8,7 @@ const JUMP_SPEED := 5.6
 const FLOOR_Y := 0.707107 # 45 degrees
 var grounded := false
 var guard_edges := false
-var skin := MeshInstance3D.new()
+var skin := preload("res://motion/driver.gd").new()
 
 
 func _ready() -> void:
@@ -20,14 +20,6 @@ func _ready() -> void:
 	add_child(collider)
 	floor_max_angle = deg_to_rad(45)
 	floor_snap_length = 0.005
-	var mesh := CapsuleMesh.new()
-	mesh.radius = 0.23
-	mesh.height = 1.7
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("ffad42")
-	mesh.material = material
-	skin.mesh = mesh
-	skin.position.y = 0.85
 	add_child(skin)
 
 
@@ -35,7 +27,8 @@ func reset(at: Vector3) -> void:
 	global_position = at
 	velocity = Vector3.ZERO
 	grounded = false
-	skin.position.y = 0.85
+	skin.position.y = 0.0
+	skin.reset_pose()
 
 
 # Input is world X/Z. Magnitude below one preserves analog speed.
@@ -46,7 +39,7 @@ func drive(input: Vector2, jump: bool, delta: float) -> void:
 	if velocity.y <= 0:
 		var probe := KinematicCollision3D.new()
 		grounded = test_move(global_transform, Vector3.DOWN * 0.006, probe, MARGIN) and probe.get_normal().y >= FLOOR_Y
-	var start_y := global_position.y
+	var start := global_position
 	if grounded and jump:
 		grounded = false
 		velocity.y = JUMP_SPEED
@@ -56,12 +49,13 @@ func drive(input: Vector2, jump: bool, delta: float) -> void:
 		if not motion.is_zero_approx():
 			grounded = _walk(motion)
 		if grounded:
-			skin.position.y -= global_position.y - start_y
+			skin.position.y -= global_position.y - start.y
 	else:
 		velocity.y -= GRAVITY * delta
 		move_and_slide()
 		grounded = is_on_floor()
-	skin.position.y = move_toward(skin.position.y, 0.85, 3.5 * delta)
+	skin.position.y = move_toward(skin.position.y, 0.0, 3.5 * delta)
+	skin.update_pose(global_position - start, grounded, velocity.y, delta)
 
 
 # Sweep the full footprint. Reduce lift under ceilings, slide tangentially
