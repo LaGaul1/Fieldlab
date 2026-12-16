@@ -22,6 +22,7 @@ func run():
 	lab.set_physics_process(false)
 	lab.set_step_count(0)
 	var b = lab.walker
+	b.skin.assisted = false
 	var test = Probe.new(b)
 	# Return to the anchor after 5 cm of slip. Net displacement alone misses it.
 	for i in 15:
