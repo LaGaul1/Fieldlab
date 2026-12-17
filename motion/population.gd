@@ -4,6 +4,7 @@ const START := Vector3(0,0.002,28)
 const COST := [200,165,75,10,4,0]
 const PERIOD := 6
 var neighbors = preload("res://motion/neighbors.gd").new()
+var crossing
 var interactions := false
 var player_body
 var variant := 2
@@ -50,7 +51,16 @@ func setup(lab,count: int):
 	changes = 0
 	allowance = maxf(0,budget*target_share-COST[0])
 
+func start_crossing(lab,index: int):
+	interactions = true
+	setup(lab,3)
+	crossing = preload("res://motion/crossing.gd").new()
+	crossing.index = index
+	crossing.start(self)
+	mix = [1,2,0,0,0,0]
+
 func close():
+	crossing = null
 	if is_instance_valid(player_body):
 		player_body.collision_mask = 1
 	for b in actors:
@@ -109,6 +119,12 @@ func step(hero,cam: Camera3D,axis: Vector2,jump: bool,dt: float) -> int:
 	hero.drive(axis,jump,dt)
 	if interactions:
 		hero.force_update_transform()
+	if crossing:
+		crossing.step(self,dt)
+		var cost := Time.get_ticks_usec()-start
+		average = lerpf(average,cost,0.08)
+		tick += 1
+		return cost
 	if accelerated and not actors.is_empty():
 		deck.refresh(hero)
 	if tick%PERIOD==0:

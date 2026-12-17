@@ -80,9 +80,17 @@ func drive(input: Vector2, jump: bool, delta: float) -> void:
 		move_and_slide()
 		grounded = is_on_floor()
 	skin.position.y = move_toward(skin.position.y, 0.0, 3.5 * delta)
+	var travel := global_position-start
 	if ride:
+		var in_flight: bool = not ride.aboard and not grounded
 		ride.after(self,delta)
-	animate_step(global_position - start,delta)
+		# Free spin follows the deck until the player requests a heading.
+		if not input.is_zero_approx():
+			ride.inherited_spin = 0
+		elif in_flight and ride.inherited_spin!=0:
+			skin.rotation.y += ride.inherited_spin*delta
+			travel = Vector3.UP*travel.y
+	animate_step(travel,delta)
 
 
 func animate_step(displacement: Vector3, dt: float):

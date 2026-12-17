@@ -1,7 +1,7 @@
 extends RefCounted
 
 const ORIGIN := Vector3(0,2.4,-22)
-const MODES := ["Shuttle","Lift","Combined","Park"]
+const MODES := ["Shuttle","Lift","Combined","Park","Turntable","Tilt"]
 var mode := 2
 var deck: StaticBody3D
 var base: StaticBody3D
@@ -36,6 +36,7 @@ func setup(lab):
 
 func reset():
 	elapsed = 0
+	deck.basis = Basis.IDENTITY
 	deck.global_position = ORIGIN-Vector3.UP*0.15
 	deck.force_update_transform()
 	hero.reset(ORIGIN+Vector3(-1,0.002,0))
@@ -45,7 +46,11 @@ func step(axis: Vector2,jump: bool,dt: float):
 	if elapsed>0:
 		var x := 3*sin(elapsed*0.8) if mode in [0,2] else 0.0
 		var y := 0.9*(1-cos(elapsed*1.4)) if mode in [1,2] else 0.0
-		deck.global_position = ORIGIN+Vector3(x,y-0.15,0)
+		if mode==4:
+			deck.basis = Basis(Vector3.UP,0.78*elapsed)
+		elif mode==5:
+			deck.basis = Basis(Vector3.BACK,deg_to_rad(7)*sin(elapsed*1.1))
+		deck.global_position = ORIGIN+Vector3(x,y,0)-deck.basis.y*0.15
 		deck.force_update_transform()
 	# Move riders as a group before resolving independent movement.
 	var together: bool = hero.ride.aboard and passenger.ride.aboard
@@ -74,9 +79,9 @@ func close():
 	base.free()
 
 func slide_input(axis: Vector2,dt: float) -> Vector2:
-	# Both riders share a translating reference frame. Sweep the player
+	# Subtract common carry. Collider axes remain world aligned. Sweep the player
 	# against the stationary passenger's expanded footprint in that frame.
-	var local: Vector3 = deck.to_local(hero.global_position)-deck.to_local(passenger.global_position)
+	var local: Vector3 = hero.global_position-passenger.global_position
 	var p := Vector2(local.x,local.z)
 	var travel: Vector2 = axis.limit_length()*hero.SPEED*dt
 	const EXTENT := 0.462
