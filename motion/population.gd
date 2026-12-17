@@ -3,6 +3,11 @@ extends RefCounted
 const START := Vector3(0,0.002,28)
 const COST := [200,165,75,10,4,0]
 const PERIOD := 6
+var variant := 2
+var accelerated := true
+var target_share := 0.66
+var smooth := true
+var deck = preload("res://motion/clearance.gd").new()
 var actors := []
 var floor_body
 var adaptive := true
@@ -18,10 +23,13 @@ var hidden := {}
 func setup(lab,count: int):
 	close()
 	floor_body = lab._box(Vector3(62,0.2,40),Vector3(0,-0.1,28),Color("304762"))
+	deck.setup(floor_body,lab.walker)
 	lab.walker.reset(START)
 	for i in range(1,count):
 		var b = preload("res://walker.gd").new()
 		b.slot = i
+		b.deck = deck if accelerated else null
+		b.interpolate = smooth
 		b.collision_layer = 2
 		b.collision_mask = 1
 		lab.add_child(b)
@@ -35,7 +43,7 @@ func setup(lab,count: int):
 	tick = 0
 	average = 0
 	changes = 0
-	allowance = maxf(0,budget-COST[0])
+	allowance = maxf(0,budget*target_share-COST[0])
 
 func close():
 	for b in actors:
@@ -92,6 +100,8 @@ func allocate(hero,cam: Camera3D):
 func step(hero,cam: Camera3D,axis: Vector2,jump: bool,dt: float) -> int:
 	var start := Time.get_ticks_usec()
 	hero.drive(axis,jump,dt)
+	if accelerated and not actors.is_empty():
+		deck.refresh(hero)
 	if tick%PERIOD==0:
 		allocate(hero,cam)
 	for b in actors:
@@ -101,7 +111,18 @@ func step(hero,cam: Camera3D,axis: Vector2,jump: bool,dt: float) -> int:
 	average = float(us) if tick==0 else lerpf(average,us,0.08)
 	tick += 1
 	if adaptive and tick%12==0:
-		var error := budget-average
+		var error := budget*target_share-average
 		if absf(error)>budget*0.05:
-			allowance = clampf(allowance+0.65*error,0,maxf(0,budget-COST[0]))
+			allowance = clampf(allowance+0.65*error,0,maxf(0,budget*target_share-COST[0]))
 	return us
+
+# Keep current physical positions when switching comparisons live.
+func cycle_variant():
+	variant = (variant+1)%3
+	accelerated = variant>0
+	smooth = variant==2
+	target_share = 0.66 if accelerated else 1.0
+	allowance = maxf(0,budget*target_share-COST[0])
+	for b in actors:
+		b.deck = deck if accelerated else null
+		b.interpolate = smooth

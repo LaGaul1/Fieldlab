@@ -1,4 +1,11 @@
-# Fieldlab 09 · Adaptive crowd animation
+# Fieldlab 10 · Shared collision checks and smoother crowds
+
+Open project.godot with Godot 4.8. Press F5 then F9. N cycles the population.
+Use T to compare Sweeps, Shared and Shared + smooth without resetting actors.
+The default is Shared + smooth. U switches adaptive animation on or off.
+See [results and test procedure](reports/SCALING.md).
+
+## Fieldlab 09 · Adaptive crowd animation
 
 Open project.godot in Godot 4.8 and press F5. **F9** opens the population
 lab, **N** cycles the count, **U** toggles adaptive detail, and **[ / ]**

@@ -14,6 +14,8 @@ var clock := 0
 var pending := 0.0
 var samples := 0
 const PERIOD := [1,1,2,4,12,0]
+var deck
+var interpolate := false
 var grounded := false
 var guard_edges := false
 var skin := preload("res://motion/driver.gd").new()
@@ -49,6 +51,12 @@ func drive(input: Vector2, jump: bool, delta: float) -> void:
 	var wish := input.limit_length() * SPEED
 	velocity.x = wish.x
 	velocity.z = wish.y
+	if deck and grounded and not jump and velocity.y==0 and deck.clear_path(global_position,velocity*delta):
+		var start := global_position
+		global_position = start+velocity*delta
+		skin.position.y = move_toward(skin.position.y,0.0,3.5*delta)
+		animate_step(global_position-start,delta)
+		return
 	if velocity.y <= 0:
 		var probe := KinematicCollision3D.new()
 		grounded = test_move(global_transform, Vector3.DOWN * 0.006, probe, MARGIN) and probe.get_normal().y >= FLOOR_Y
@@ -87,6 +95,14 @@ func animate_step(displacement: Vector3, dt: float):
 		return
 	pending += dt
 	if not changed and (clock+slot)%PERIOD[detail] != 0:
+		# Let Godot interpolate authored tracks between decision ticks.
+		# Consume elapsed time once, even when a tier changes mid-cycle.
+		if interpolate and detail>=3 and (clock+slot)%(2 if detail==3 else 4)==0:
+			var planar := Vector2(displacement.x,displacement.z)
+			skin.update_facing(planar,planar.length()/dt,pending)
+			skin.elapsed += pending
+			skin.player.advance(pending)
+			pending = 0.0
 		return
 	# Root motion always ran this tick. Use its latest velocity, not an
 	# average that could cancel a reversal between animation samples.

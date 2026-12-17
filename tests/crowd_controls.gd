@@ -27,6 +27,11 @@ func run():
 		lab._physics_process(1.0/60)
 	check(p.actors.size()==24 and lab.walker.samples==18)
 	check(lab.walker.tracker.ready and lab.walker.tracker.velocity.size()==9)
+	for variant in [0,1,2]:
+		press(lab,KEY_T)
+		lab._physics_process(1.0/60)
+		check(p.variant==variant and p.actors[0].interpolate==(variant==2))
+		check((p.actors[0].deck!=null)==(variant>0))
 	press(lab,KEY_BRACKETLEFT)
 	check(p.budget==2000)
 	press(lab,KEY_BRACKETRIGHT)
