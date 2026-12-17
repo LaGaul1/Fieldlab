@@ -20,6 +20,7 @@ func run():
 	root.add_child(lab)
 	lab.set_physics_process(false)
 	var b = lab.walker
+	b.skin.stance.policy = 0 # Keep the historical 07 preview comparison isolated.
 	var args := OS.get_cmdline_user_args()
 	var path := args[0] if args.size() else "user://mechanics.csv"
 	out = FileAccess.open(path,FileAccess.WRITE)

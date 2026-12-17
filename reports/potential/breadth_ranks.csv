@@ -1,0 +1,7 @@
+dataset,terrain,gait,poses,score_breadth,inv_radius_breadth
+confirm,flat,jog,12,0.619852,0.762053
+confirm,flat,walk,12,0.519831,0.673162
+confirm,stairs,walk,12,0.552680,0.750327
+heldout,flat,jog,12,0.593202,0.778805
+heldout,flat,walk,12,0.500160,0.636923
+heldout,stairs,walk,12,0.605082,0.869118

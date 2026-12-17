@@ -11,6 +11,8 @@ var jumping := false
 var steps: Array[StaticBody3D] = []
 var walker := preload("res://walker.gd").new()
 var status := Label.new()
+var show_options := false
+var readout := Label.new()
 
 
 func _ready() -> void:
@@ -30,7 +32,12 @@ func _ready() -> void:
 	status.position = Vector2(28, 24)
 	status.add_theme_font_size_override("font_size", 15)
 	add_child(overlay)
-	overlay.position = Vector2(28,75)
+	add_child(readout)
+	readout.position = Vector2(28,100)
+	readout.add_theme_font_size_override("font_size",16)
+	readout.add_theme_color_override("font_color",Color("87f2d4"))
+	readout.add_theme_constant_override("outline_size",5)
+	overlay.position = Vector2(28,100)
 	overlay.add_theme_font_size_override("font_size",17)
 	overlay.add_theme_color_override("font_color",Color("ffda90"))
 	overlay.add_theme_constant_override("outline_size",5)
@@ -101,7 +108,7 @@ func _physics_process(delta: float) -> void:
 		camera.position = target + Vector3(2, 2, 6)
 		camera.look_at(target)
 		camera.size = 4.5
-	status.text = "FIELDLAB   /   07      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
+	status.text = "FIELDLAB   /   08      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
 		steps.size(), walker.skin.state.capitalize(), "ON" if walker.guard_edges else "OFF", walker.position.y]
 	var solver = walker.skin.stance
 	var active: bool = walker.skin.assisted and solver.predictive
@@ -113,11 +120,37 @@ func _physics_process(delta: float) -> void:
 				overlay.text += "\n%s landing in %.0f ms    Stride bias %+.0f cm" % ["Left" if i == 0 else "Right",1000*leg.eta,100*leg.stride]
 	status.text += "K Legs %s   P Drift   J Jog %s   " % ["on" if walker.skin.assisted else "off","trial" if walker.skin.trial_jog else "original"]
 	status.text += "WASD Move   F Face   Shift Walk   Space Jump   V View   G Guard   ←→ Steps   C Clear   R Reset   Home Start"
+	status.text += "\nM Mode   %s     ·     B Pose scores %s" % [solver.MODES[solver.policy], "on" if show_options else "off"]
+	overlay.position.y = 156 if show_options else 100
+	if show_options:
+		display_scores(solver,active)
+
+
+func display_scores(solver,active: bool):
+	if not active or solver.last_clip not in ["walk","jog"] or solver.preview.velocity.length() < 0.08:
+		readout.text = "Walk or jog to measure the pose" if active else "Enable legs (K) and preview (H) to measure the pose"
+		return
+	# Add a diagnostic sample after IK only when requested.
+	solver.evaluate_now()
+	var opt = solver.options
+	var parts := PackedStringArray()
+	for i in opt.NAMES.size():
+		parts.append("%s %.1f" % [opt.NAMES[i],opt.scores[i]])
+	readout.text = "Potential %.1f / 100     ·     Ankle radius %.1f cm     ·     Lookahead %.0f ms\n%s" % [
+		opt.score,100*opt.radius,1000*opt.LOOK,"     ".join(parts)]
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_pressed() and not event.is_echo():
 		match event.keycode:
+			KEY_M:
+				var solver = walker.skin.stance
+				walker.skin.change_mode((solver.policy+1)%solver.MODES.size())
+				if probe:
+					probe = Contact.new(walker)
+			KEY_B:
+				show_options = not show_options
+				readout.text = ""
 			KEY_V:
 				close_view = not close_view
 				if not close_view:

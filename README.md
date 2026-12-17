@@ -1,4 +1,23 @@
-# Fieldlab 07 · Predictive movement
+# Fieldlab 08 · How many moves does a pose keep open?
+
+Hold **Shift + D** to walk, then reverse with **A**, turn with **W** or
+jump with **Space**. Toggle **B** for the six live forecasts and **V** to
+zoom. Press **M** to cycle Direct → Single → Economy → Full → Radius.
+Press **C** for flat ground and **Home** to reset between trials.
+Keep **K** and **H** enabled to run the predictors.
+
+Direct starts with the four-candidate search at 15 Hz and keeps the
+original facing response. Economy uses the same search with a damped
+turn. Full tests ten candidates every tick. Radius uses ankle spacing
+from the yaw axis to shape turns. Single is the earlier landing preview.
+All modes receive current input every physics tick. The B overlay adds
+a separate full-rate measurement after the leg solve.
+
+Read [the results and reproduction guide](reports/POTENTIAL.md) for the
+difference between an estimated score and six measured responses, CPU
+times, data formats and the offline inspector.
+
+## Getting started
 
 Open project.godot in Godot 4.8 and press F5. The mannequin starts at
 the left end of the teal stairs. Hold D to climb. With four stairs, keep
@@ -23,7 +42,7 @@ also returns it to the start. Space previously cleared stairs in build 02.
 
 Attach walker.gd to an upright, unscaled CharacterBody3D with its origin
 at the feet. It builds a 0.46 × 1.70 × 0.46 m box collider and a smoothed
-capsule visual. Call reset(world_position) at a clear spawn. Each physics
+skeletal visual. Call reset(world_position) at a clear spawn. Each physics
 tick call drive(Vector2(world_x, world_z), jump_pressed_this_tick, delta).
 Use grounded for support state. The lab and tests use the same entry point.
 The lab owns inputs, terrain, respawn and the stair editor.
@@ -34,7 +53,7 @@ are limited to about 45°. Walking speed is 2.5 m/s horizontally. Air motion
 uses Godot move_and_slide with gravity and full horizontal steering.
 The guard checks the whole footprint so part of the body may overhang.
 It only applies to grounded walking. Static terrain is the current target.
-Moving platforms, animated feet and camera-relative steering remain untested.
+Moving platforms and camera-relative steering remain untested.
 
 ## Regression tests
 
@@ -89,6 +108,8 @@ Read [the mechanics notes](reports/MECHANICS.md) for the paired experiment,
 limitations, viewer and reproduction steps.
 
 ## 07 · Predictive movement
+
+Select Single with M to reproduce this comparison.
 
 Start with K assistance on. Toggle H to compare the reactive solver with
 the new prediction layer. P shows remaining forecast time and selected

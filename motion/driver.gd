@@ -8,6 +8,11 @@ var stance
 var trial_jog := false
 var face_right := false
 var player: AnimationPlayer
+# Override only in the ablation test. A negative value uses branch readiness.
+var turn_override := -1.0
+var yaw_rate := 0.0
+var response := 0.0
+var last_direction := Vector2.ZERO
 var state := ""
 var elapsed := 0.0
 var airborne := 0.0
@@ -26,6 +31,9 @@ func _ready() -> void:
 
 func reset_pose() -> void:
 	stance.clear()
+	yaw_rate = 0
+	response = 0
+	last_direction = Vector2.ZERO
 	airborne = 0
 	elapsed = 0
 	rotation.y = PI / 2
@@ -38,10 +46,7 @@ func update_pose(displacement: Vector3, supported: bool, vertical_speed: float, 
 	stance.restore()
 	var planar := Vector2(displacement.x, displacement.z)
 	var speed := planar.length() / delta
-	if face_right:
-		rotation.y = lerp_angle(rotation.y, PI / 2, 1 - exp(-18 * delta))
-	elif speed > 0.04:
-		rotation.y = lerp_angle(rotation.y, atan2(planar.x, planar.y), 1 - exp(-18 * delta))
+	update_facing(planar,speed,delta)
 	var next := "idle"
 	if not supported:
 		airborne += delta
@@ -75,3 +80,48 @@ func update_pose(displacement: Vector3, supported: bool, vertical_speed: float, 
 		stance.apply(state,supported,delta,displacement,player)
 	else:
 		stance.clear()
+
+# An abrupt turn starts now. The visual root can rotate independently
+# from collision. Use the last complete prediction, never a future input.
+func update_facing(planar: Vector2, speed: float, dt: float):
+	var direction := planar.normalized() if speed > 0.04 else Vector2.ZERO
+	var abrupt := last_direction != Vector2.ZERO and last_direction.dot(direction) < 0.94
+	last_direction = direction
+	if direction == Vector2.ZERO or face_right or not assisted or not stance.predictive:
+		response = 0.0
+		yaw_rate = 0.0
+		if face_right:
+			rotation.y = lerp_angle(rotation.y, PI/2, 1-exp(-18*dt))
+		elif direction != Vector2.ZERO:
+			rotation.y = lerp_angle(rotation.y,atan2(direction.x,direction.y),1-exp(-18*dt))
+		return
+	var goal := atan2(direction.x,direction.y)
+	var angle := angle_difference(rotation.y,goal)
+	if abrupt:
+		yaw_rate = 0.0
+		response = 0.0
+		if turn_override >= 0:
+			response = turn_override
+		elif stance.policy == 3:
+			response = 29.6 + 3.6*stance.radius_reserve
+		elif stance.policy == 1 or stance.policy == 2:
+			response = 29.6 + 3.6*stance.options.turn_reserve
+	if response == 0.0 or absf(angle) < 0.002:
+		rotation.y = lerp_angle(rotation.y,goal,1-exp(-18*dt))
+		response = 0.0
+		yaw_rate = 0.0
+		return
+	# Closed form of a critically damped angular spring, no buffered frames.
+	if yaw_rate * angle < 0:
+		yaw_rate = 0.0
+	var slope := response*angle - yaw_rate
+	var decay := exp(-response*dt)
+	var remaining := (angle+slope*dt)*decay
+	yaw_rate = (yaw_rate+response*slope*dt)*decay
+	rotation.y += angle - remaining
+
+func change_mode(mode: int):
+	stance.clear()
+	stance.policy = mode
+	response = 0.0
+	yaw_rate = 0.0
