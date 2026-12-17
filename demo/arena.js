@@ -75,7 +75,7 @@ function buildArena(scene) {
 
   // One texture atlas for floor lettering and the high-level wayfinding bands.
   const atlas=document.createElement('canvas');
-  atlas.width=2048;atlas.height=1024;
+  atlas.width=2048;atlas.height=2048;
   const paint=atlas.getContext('2d'), positions=[], uvs=[], slots=new Map();
   function stencil(x,y,z,width,h,text,ink,wall=false,reverse=false){
     const key=text+ink;
@@ -85,12 +85,12 @@ function buildArena(scene) {
       paint.fillStyle='#'+ink.toString(16).padStart(6,'0');
       paint.save();paint.translate(l+256,t+66);
       paint.scale(490/paint.measureText(text).width,1.32);paint.fillText(text,0,0);paint.restore();
-      slots.set(key,[l/2048,1-t/1024]);
+      slots.set(key,[l/2048,1-t/2048]);
     }
     const [u,v]=slots.get(key);
     for (const [i,j] of [[0,1],[1,1],[1,0],[1,0],[0,0],[0,1]]){
       positions.push(x+(i-.5)*width*(reverse?-1:1),y+(wall?(.5-j)*h:0),z+(wall?0:(j-.5)*h));
-      uvs.push(u+i/4,v-j/8);
+      uvs.push(u+i/4,v-j/16);
     }
   }
   // Deep salt water, lit strips of ripples, and two layers of low-poly ridge lines.
@@ -265,7 +265,7 @@ function buildArena(scene) {
       box(13*s,6.6,z,.19,1.53,.2,steel);
       box(13*s,7.39,z,1.32,.45,.51,steel);
       for(const i of [-.44,-.15,.15,.44])box(13*s+i,7.4,z-.26*sign,.235,.32,.035,chalk);
-      stencil(13*s,3.14,z-1.405*sign,1.45,1.43,'14',dark,true,sign>0);
+      stencil(13*s,3.14,z-1.405*sign,1.45,1.43,'15',dark,true,sign>0);
       for(let i=0;i<3;i++) {
         const c=(6.5+i*.92)*s,y=4.56,f=z-.94*sign;
         quad([c,y,f],[c+.43*s,y,f],[c+.9*s,y+.88,f],[c+.47*s,y+.88,f],s===sign?orange:aqua);
@@ -324,6 +324,42 @@ function buildArena(scene) {
   for(let i=eastStart;i<xyz.length;i+=3) xyz[i]+=2.8;
   bake('Breakwater structures',true,true);
 
+  for(const [name,x,z,w,d,h,c] of course){
+    if(name==='Bank'){
+      const a=x-w/2,b=x+w/2,f=z-d/2,g=z+d/2
+      quad([a,.05,f],[a,.05,g],[b,.71,g],[b,.71,f],c)
+      for(const v of [f,g])quad([a,0,v],[a,.05,v],[b,.71,v],[b,0,v],blue)
+      for(const v of [a,b])box(v,v===a?.025:.355,z,.018,v===a?.05:.71,d,orange)
+      continue
+    }
+    if(h>0)box(x,h/2,z,w,h,d,blue)
+    tile(x,h+.011,z,w,d,c)
+    for(const side of [-1,1]){
+      tile(x+side*(w/2-.05),h+.014,z,.065,d,chalk)
+      tile(x,h+.014,z+side*(d/2-.045),w,.05,chalk)
+      if(h>.16)box(x,h*.7,z+side*d/2,w,.075,.015,c)
+    }
+    if(name==='Hurdle'||name==='Baffle'){
+      for(let i=-4;i<=4;i++)for(const side of [-1,1])
+        box(x+w*i/11,h*.38,z+side*(d/2+.007),w*.045,h*.37,.009,orange)
+    }
+    if(d>2&&name!=='Turntable'){
+      stencil(x,h+.019,z,w*.78,.48,name.toUpperCase(),chalk)
+      for(let i=-1;i<=1;i+=2)for(let j=0;j<4;j++)tile(x,h+.016,z+i*(d*.5-.2-.12*j),w*.75,.032,chalk)
+    }
+  }
+  bake('Obstacle circuit',true,true)
+  const disc=new T.Group();scene.add(disc)
+  for(let i=0;i<12;i++){
+    const mesh=new T.Mesh(new T.RingGeometry(1.65,2.19,10,1,i*PI/6,.45),new T.MeshBasicMaterial({color:i%3?aqua:orange,side:T.DoubleSide}))
+    mesh.rotation.x=-PI/2;disc.add(mesh)
+  }
+  disc.position.set(11,.023,-5)
+  const belt=[]
+  for(let i=0;i<10;i++){
+    const a=new T.Mesh(new T.BoxGeometry(3.8,.012,.09),new T.MeshBasicMaterial({color:aqua}))
+    scene.add(a);belt.push(a)
+  }
   const typeGeo=new T.BufferGeometry();
   typeGeo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   typeGeo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
@@ -331,5 +367,5 @@ function buildArena(scene) {
   tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
   const type=new T.Mesh(typeGeo,new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,transparent:true,depthWrite:false}));
   type.name='Markings';scene.add(type);
-  return {height,update(t){for(const r of rotors)r.rotation.z=r.userData.phase+.37*t;}};
+  return {height:field(height),update(t){disc.rotation.y=-1.2*t;belt.forEach((b,i)=>b.position.set(-11,.026,-6.5-((i*.7+t*2)%7)));for(const r of rotors)r.rotation.z=r.userData.phase+.37*t;}};
 }

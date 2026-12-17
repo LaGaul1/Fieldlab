@@ -1,4 +1,31 @@
-# Fieldlab 14 · Breakwater
+# Fieldlab 15 · Switchback
+
+Chase 37 targets. Green means cross, gold means stop, pink means jump.
+The white ring previews the following target. Reach gates quickly for bonus
+points. Tap D-pad up for free roam or hold it to start a new run. Down skips
+a target. Click the left stick to flag a moment in the private hosted build.
+Keyboard alternatives are N, J, K and M. Use LB or B to change animation.
+
+The private site adds logging to the generated game. Standalone builds have
+local replay only. No participant logs are stored here. Use the build commands
+below with the new output name. After generating clips, export absolute paths
+for THREE_PATH and CLIPS_PATH. From demo/ run node ../tests/circuit15.cjs.
+
+The scripted runner completed all 37 gates in 74.51 simulation seconds with
+zero skips. Randomized stress tests covered 32 starts and 19,200 fixed ticks,
+checking finite head position, vertical clearance, foot length and pitch.
+The previous terrain and input regression scripts also passed. These checks
+do not prove full collision coverage or subjective motion quality.
+
+From 3 m/s, stopping distance on rubber was 0.092 m, mud 0.285 m,
+wet paint 0.556 m and ice 1.911 m. These are game tuning parameters.
+The horizontal acceleration limit uses the material under the character
+root. Belt and turntable add velocity. Wind is an oscillating lateral
+velocity target. The solver does not integrate per-foot forces.
+A bounded shoe pitch with heel lift and toe roll replaces the unconstrained
+height lookup at discontinuities. Check diagonal edge turns in particular.
+
+## Fieldlab 14 · Breakwater
 
 **Play** the single-file browser build on desktop with WebGL. A new coastal test
 court brings motion from the Godot project into a 120 Hz keyboard and controller

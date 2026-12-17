@@ -64,7 +64,10 @@ class RunnerMotor{
   }
   step(input,h=1/120){
     const r=this.root, v=this.vel, speed=input.sprint?5.2:input.walk?1.35:2.85
-    const wish=V(input.x,0,input.z).clampLength(0,1).multiplyScalar(speed)
+    const terrain=this.height.lab?zone(r.x,r.z):null
+    const material=terrain?.[0],grip=terrain?.[7]??1
+    const drift=this.height.lab&&!this.air?flow(r.x,r.z,this.t):V()
+    const wish=V(input.x,0,input.z).clampLength(0,1).multiplyScalar(speed*(material==="Mud"?.46:1)).add(drift)
     const damp=k=>1-Math.exp(-k*h)
     this.t+=h;this.contact=0
     if(this.push&&(input.jump||wish.lengthSq()>.00001)){this.push=null;this.phase=.5;this.still=0}
@@ -81,9 +84,9 @@ class RunnerMotor{
       if(t>=1.5){this.push=null;this.still=0}
     }else{
       const dx=wish.x-v.x,dz=wish.z-v.z
-      const amount=Math.min(1,(this.air?12:wish.lengthSq()?32:36)*h/(Math.hypot(dx,dz)||1))
+      const amount=Math.min(1,(this.air?12:grip*(wish.lengthSq()?32:36))*h/(Math.hypot(dx,dz)||1))
       v.x+=dx*amount;v.z+=dz*amount
-      if(input.jump&&!this.air){this.air=true;v.y=4.65;this.contact=-1}
+      if(input.jump&&!this.air){this.air=true;v.y=material==="Spring"?7.1:4.65;this.contact=-1}
       if(this.air)v.y-=12.6*h
       const nx=clamp(r.x+v.x*h,-13.9,13.9),nz=clamp(r.z+v.z*h,-19.9,19.9)
       const clearance=this.air?.045:.165
@@ -130,6 +133,7 @@ class RunnerMotor{
       const neutral=r.clone().addScaledVector(right,side*.142)
       let aim=neutral.clone(),wantPlant=false,lift=0, pitch=0
       const last=leg.planted
+      if(last&&this.height.lab&&!this.air&&material!=="Crosswind")leg.pos.addScaledVector(flow(leg.pos.x,leg.pos.z,this.t),h)
       if(this.push){
         const {cell:c,t,base,starts}=this.push
         const onset=i?.075:.73, end=i?c.time:1.03
@@ -163,12 +167,13 @@ class RunnerMotor{
           const u=(p-duty)/(1-duty)
           const landing=lastGoal.addScaledVector(planar,(1-p)*cycle)
           centerTread(y,landing,f)
-          aim.copy(leg.from).lerp(landing,smooth(u))
+          const q=smooth((u-.78)/.22)*fast
+          aim.copy(leg.from).lerp(landing,mix(smooth(u),1,q))
           // At a sprint the unbounded swing exceeds reach. Bring it under the
           // pelvis through mid-flight without changing either endpoint.
           const along=aim.clone().sub(r).dot(f)
           const bounded=mix(-reach,reach,smooth(u))
-          aim.addScaledVector(f,(bounded-along)*this.run*Math.sin(Math.PI*u)**2)
+          aim.addScaledVector(f,(bounded-along)*this.run*Math.sin(Math.PI*u)**2*(1-q))
           // Accelerate under the body then arrive with zero world velocity.
           const height0=leg.from.y-.095, height1=y(landing.x,landing.z)
           let ridge=Math.max(height0,height1)
@@ -226,9 +231,32 @@ class RunnerMotor{
       const toeDir=V(Math.sin(leg.yaw),0,-Math.cos(leg.yaw))
       const toe=aim.clone().addScaledVector(toeDir,.18)
       const toeY=y(toe.x,toe.z)
-      toe.y=aim.y-.059+pitch*.18
-      if(Math.abs(toeY-ground)<.06 && wantPlant)toe.y+=toeY-ground
-      else if(Math.abs(toeY-ground)<.13)toe.y=Math.max(toeY+.036,toe.y)
+      // Read the FINAL support under the ankle. A neighbouring ledge
+      // must never be used as a joint target for the lower shoe.
+      const soleY=y(aim.x,aim.z), rise=toeY-soleY
+      const slope=Math.abs(rise)<.06?Math.atan2(rise,.18):0
+      let target=Math.atan(pitch-.059/.18)+.317
+      if(wantPlant)target=slope
+      if(this.adapt&&moving&&!this.air&&!this.push){
+        const roll=smooth((p-duty+.105)/.105)*(1-smooth((p-duty)/.12))
+        const heel=smooth((p-.85)/.15)
+        const load=1-smooth(p/.08)
+        target+=this.move*(.19*(heel+load)-.38*roll)
+        if(p>=duty)target-=.10*(1-this.run)*Math.sin(Math.PI*(p-duty)/(1-duty))
+      }
+      target=clamp(target,-.89,.42)
+      const prevPitch=leg.pitch??0
+      leg.pitch=prevPitch+clamp(target-prevPitch,-h*8,h*8)
+      const angle=leg.pitch
+      // Pivot about the toe on push-off or heel on landing.
+      const pivot=angle<0?.21:-.08
+      const clearance=-pivot*Math.sin(angle)+.095*(Math.cos(angle)-1)
+      if(!this.air&&this.adapt&&Math.abs(rise)<.06){
+        const need=soleY+.095+clearance+pivot*rise/.18
+        aim.y=Math.max(aim.y,Math.min(need,aim.y+.085))
+      }
+      toe.copy(aim).addScaledVector(toeDir,.19*Math.cos(angle-.317))
+      toe.y=aim.y+.19*Math.sin(angle-.317)
       const spanSq=(joint.x-aim.x)**2+(joint.z-aim.z)**2
       cap=Math.min(cap,aim.y+Math.sqrt(Math.max(.01,.855**2-spanSq)))
       positions.push({hip:joint,ankle:aim,toe})
@@ -272,4 +300,48 @@ class RunnerMotor{
       feet:this.feet.map(l=>l.planted),phase:this.phase,turn:this.turn,adapt:this.adapt,
       push:this.push?{t:this.push.t,ok:this.push.cell.ok,step:this.push.cell.step,travel,kick:this.push.kick,grip:this.push.grip}:null}
   }
+}
+
+// Same solids for the renderer, live runner, and autonomous rollouts.
+const course=[
+ ['Ice',0,4.5,4.9,6,0,0x3eadd4,.065],
+ ['Rubber',0,-.2,4.9,3.4,0,0x176158,1.2],
+ ['Hurdle',0,-4,4.4,.36,.42,0xff6726],
+ ['Hurdle',0,-8.2,4.4,.42,.61,0xff6726],
+ ['Mud',-6,-14,5.5,7,0,0xb77843,.42],
+ ['Wet',6,-14,5.5,7,0,0x4768af,.22],
+ ['Belt',-11,-10,4.2,7,0,0x274954,1],
+ ['Beam',-11,-2.6,1,6,.43,0x177b80],
+ ['Spring',-11,10.4,3.7,2.5,.1,0xb551bc],
+ ['Landing',-11,15,4.1,4,1.05,0x394b69],
+ ['Crosswind',11,9.6,4.5,5,0,0x865bb4,.55],
+ ['Bank',11,3.2,4.4,6,.38,0x28868b],
+ ['Turntable',11,-5,4.6,4.6,0,0x253857,1],
+ ['Split ice',-1.25,-15,2.5,7,0,0x3eadd4,.065],
+ ['Split grip',1.25,-15,2.5,7,0,0x176158,1.2],
+ ...[.13,.27,.42,.56,.41,.29,.14].map((h,i)=>['Broken steps',-11+(i%2?.4:-.4),1+i*1.04,2.24,1.04,h,0xed8041]),
+ ...[0,1,2,3].map(i=>['Baffle',11+(i%2?1:-1),-9-i*2.6,2.6,.5,1.45,0xff8033]),
+ ...[0,1,2,3,4].map(i=>['Stones',-6+i*3,16+(i%2?1:-1),1.75,1.85,[.24,.47,.68,.47,.24][i],0x335672])
+]
+function zone(x,z){
+  for(const a of course)if(Math.abs(x-a[1])<=a[3]/2&&Math.abs(z-a[2])<=a[4]/2)return a
+  return null
+}
+function field(base){
+  function height(x,z){
+    const a=zone(x,z)
+    return !a?base(x,z):a[0]==='Bank'?a[5]+.15*(x-11):a[5]
+  }
+  height.lab=true
+  return height
+}
+function surface(x,z){
+  return zone(x,z)?.[0]||(Math.abs(z)<=8&&Math.abs(x+6)<=2.5?'Stairs':Math.abs(z)<=8&&Math.abs(x-6)<=2.5?'Grade':'Deck')
+}
+function flow(x,z,t){
+  const name=surface(x,z)
+  if(name==='Belt')return V(0,0,-2)
+  if(name==='Turntable')return V(-(z+5)*1.2,0,(x-11)*1.2)
+  if(name==='Crosswind')return V(1.65*Math.sin(2.1*t),0,0)
+  return V()
 }

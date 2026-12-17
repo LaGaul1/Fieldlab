@@ -89,7 +89,7 @@ function drawEchoes(index){
   })
 }
 const controls=el('panel'), keys=new Set(), fixed=1/120
-let yaw=0,pitch=.158,zoom=4.18,sideCam=false,lane=1,gamepad=false,padButtons=[],slow=false,trigger=false
+let yaw=0,pitch=.265,zoom=4.18,sideCam=false,lane=1,gamepad=false,padButtons=[],slow=false,trigger=false
 let scrub=false,replaying=false,cursor=0,historyFrames=[],nowFrame,carry=0,pending=false,lastAction='',msgTime=0
 let audio=null,sound=false,stepSoundAt=-1
 function alertUser(txt){
@@ -119,14 +119,14 @@ function toggleControls(){
   if(controls.open)controls.close();else controls.showModal()
 }
 function updateTips(){
-  const items=gamepad?[['LS','Move'],['RT','Sprint'],['A','Jump'],['RB','Side'],['D-pad','Lanes'],['LB','Compare'],['Menu','More']]:
-    [['WASD','Move'],['Shift','Sprint'],['Space','Jump'],['C','Side'],['1 2 3','Lanes'],['B','Compare'],['Click','Look']]
+  const items=gamepad?[['LS','Move'],['RT','Sprint'],['A','Jump'],['RB','Side'],['LS click','Flag'],['↓','Skip'],['LB','Compare'],['Menu','More']]:
+    [['WASD','Move'],['Shift','Sprint'],['Space','Jump'],['C','Side'],['M','Flag'],['K','Skip'],['B','Compare'],['Click','Look']]
   el('tips').innerHTML=items.map(a=>'<span><kbd>'+a[0]+'</kbd>'+a[1]+'</span>').join('')
   el('shove').innerHTML='<kbd>'+(gamepad?'X':'F')+'</kbd>Shove'
   ;['slow','ghost','review','help'].forEach((id,i)=>el(id).firstChild.textContent=(gamepad?['LT','RS','View','Menu']:['T','V','R','H'])[i])
 }
 function saveData(){
-  const file=new Blob([JSON.stringify({version:14,dt:fixed,units:'m, s, Y up',frames:historyFrames},
+  const file=new Blob([JSON.stringify({version:15,dt:fixed,units:'m, s, Y up',frames:historyFrames},
     (k,v)=>typeof v==='number'?+v.toFixed(5):v)],{type:'application/json'})
   const a=document.createElement('a')
   a.href=URL.createObjectURL(file);a.download='Fieldlab-14-'+Date.now()+'.json';a.click()
@@ -144,12 +144,62 @@ function play(){
   if(cursor>=historyFrames.length-1)cursor=0
   replaying=!replaying;el('play').textContent=replaying?'Pause':'Play'
 }
+const race=new Circuit()
+const beacon=new THREE.Group();scene.add(beacon)
+const ringMat=new THREE.MeshBasicMaterial({color:0x7affba,side:THREE.DoubleSide})
+const halo=new THREE.Mesh(new THREE.RingGeometry(.86,1.00,64),ringMat)
+halo.rotation.x=-Math.PI/2;beacon.add(halo)
+const hazeMat=new THREE.MeshBasicMaterial({color:0x7affba,transparent:true,opacity:.17,side:THREE.DoubleSide,depthWrite:false})
+const glow=new THREE.Mesh(new THREE.CylinderGeometry(.98,.98,1.55,48,1,true),hazeMat)
+glow.position.y=.78;beacon.add(glow)
+const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.26),ringMat)
+beacon.add(gem)
+const nextRing=new THREE.Mesh(new THREE.RingGeometry(.78,.84,48),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}))
+nextRing.rotation.x=-Math.PI/2;scene.add(nextRing)
+function mission(s){
+ const a=race.goal,b=gates[race.i+1],active=!!a&&!race.free&&!scrub
+ beacon.visible=active;nextRing.visible=active&&!!b
+ el('mission').hidden=scrub
+ if(scrub)return
+ const badge=el('task'),stat=el('stat'),desc=el('instruction'),arrow=el('arrow')
+ const ground=surface(s.root.x,s.root.z)
+ const timer=race.t.toFixed(1)+'s'
+ stat.textContent=(race.free?'Free roam':(Math.min(37,race.i+1)+' / 37   ·   '+race.score+' pts   ·   '+timer))
+ arrow.hidden=!active
+ if(!active){
+   badge.textContent=race.free?ground:race.hits+' cleared  ·  '+race.skips+' skipped'
+   desc.textContent=race.free?'Resume with N / D-pad ↑':'Restart with J / hold D-pad ↑'
+   return
+ }
+ const [x,z,mode,msg]=a
+ const dx=x-s.root.x,dz=z-s.root.z,d=Math.hypot(dx,dz)
+ beacon.position.set(x,arena.height(x,z)+.04,z)
+ if(b)nextRing.position.set(b[0],arena.height(b[0],b[1])+.035,b[1])
+ const color=mode==='stop'||mode==='push'?0xffc23e:mode==='run'?0x32ffc4:0xff73dd
+ ringMat.color.setHex(color);hazeMat.color.setHex(color)
+ gem.position.y=2.18+.15*Math.sin(s.time*4);gem.rotation.y=s.time*2
+ halo.scale.setScalar(mode==='stop'?.83:1)
+ badge.textContent=msg
+ arrow.style.transform='rotate('+wrap(Math.atan2(dx,-dz)-yaw-(sideCam?Math.PI/2:0))+'rad)'
+ arrow.style.color='#'+color.toString(16).padStart(6,'0')
+ const task=mode==='stop'||mode==='push'?'Hold still':mode==='spring'?'Jump here':mode==='land'?'Jump in':'Cross'
+ desc.textContent=task+' · '+d.toFixed(1)+' m  /  '+ground
+ el('progress').style.width=100*(race.i+Math.min(1,race.hold/.3))/gates.length+'%'
+}
+function courseAction(k){
+ if(k==='KeyN'){race.free=!race.free;race.log(race.free?'roam':'resume')}
+ if(k==='KeyK'&&!race.free&&race.goal){race.next(true);alertUser('Gate skipped')}
+ if(k==='KeyJ'){reset(1);race.reset();alertUser('Circuit restarted')}
+ if(k==='KeyM'){race.log('player-flag');alertUser('Moment flagged for review')}
+}
+let dpadTime=0
+
 function reset(index){
   if(scrub)toggleReplay()
   lane=(index+3)%3;motor.reset((lane-1)*6,12);historyFrames.length=0
   nowFrame=motor.step({x:0,z:0});historyFrames.push(nowFrame)
   look.copy(nowFrame.root);look.y=1.035;lastAction='';pending=false
-  yaw=0;pitch=.158;sideCam=false;zoom=4.18
+  yaw=0;pitch=.265;sideCam=false;zoom=4.18
 }
 function act(k){
   if(k==='KeyH'){toggleControls();return}
@@ -175,6 +225,7 @@ function act(k){
     }
     return
   }
+  courseAction(k)
   if(k==='Space')pending=true
   if(k==='KeyB'){motor.adapt=!motor.adapt;alertUser(motor.adapt?'Adaptive  /  Terrain & foot planting':'Clip  /  Foot planting off')}
   if(k==='KeyF'){
@@ -251,8 +302,17 @@ function getInput(dt){
     if(!controls.open){
       const binds={0:'Space',1:'KeyQ',2:'KeyF',3:'KeyG',4:'KeyB',5:'KeyC',8:'KeyR',11:'KeyV'}
       for(const [i,k] of Object.entries(binds))if(edge(i))act(k)
+      if(!scrub&&edge(10))act('KeyM')
+      if(!scrub&&edge(13))act('KeyK')
+      if(!scrub&&btn(12)){
+        dpadTime+=dt
+        if(dpadTime>=.9&&dpadTime<10){act('KeyJ');dpadTime=11}
+      }else if(dpadTime){
+        if(dpadTime<.9&&!scrub)act('KeyN')
+        dpadTime=0
+      }
       if(!scrub&&(edge(14)||edge(15)))reset(lane+(edge(15)?1:-1))
-      zoom=clamp(zoom+dt*3*(+btn(13)-btn(12)),2.05,8)
+      if(scrub)zoom=clamp(zoom+dt*3*(+btn(13)-btn(12)),2.05,8)
       orbit(dead(axis(2))*dt*3,dead(axis(3))*dt*1.8)
       trigger=btn(6);sprint||=btn(7)
       if(scrub&&Math.abs(axis(0))>.2){
@@ -313,7 +373,7 @@ function display(s,dt,index){
   camera.position.y=Math.max(camera.position.y,1.09)
   camera.lookAt(look);sky.position.copy(camera.position)
   sun.target.position.copy(s.root);sun.position.copy(s.root).add(V(7,13,5))
-  hud(s);render.render(scene,camera)
+  mission(s);hud(s);render.render(scene,camera)
 }
 let prevTime=0,frameNo=0
 function loop(ms){
@@ -337,6 +397,9 @@ function loop(ms){
         if(pushing&&!motor.push&&(input.jump||input.x||input.z))lastAction='Cancelled'
         if(motor.contact>0)effect(motor.contact)
         nowFrame.input={...input}
+        const gate=race.i
+        race.tick(motor,nowFrame,fixed)
+        if(gate!==race.i){effect(2);if(!race.goal)alertUser('Circuit complete · '+race.score+' points')}
         historyFrames.push(nowFrame)
         if(historyFrames.length>960)historyFrames.shift()
         carry-=fixed

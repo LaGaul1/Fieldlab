@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fieldlab 14 · Breakwater</title>
+<title>Fieldlab 15 · Switchback</title>
 <style>
 :root{color-scheme:dark;--mint:#75f1db;--orange:#ff7339;--ink:#0c1c27ed;--line:#ffffff33;--pad:clamp(14px,2.7vw,48px)}
 *{box-sizing:border-box}
@@ -42,14 +42,17 @@ nav button{padding:7px 9px;font-size:12px}#telemetry,#experiment{min-width:165px
 #velocity{font-size:23px}#state{font-size:13px}#experiment button{font-size:11px;padding:5px}
 #debug{top:65px;left:12px}#bottom{gap:6px}}
 @media(max-width:540px){#mark,#brand small,#brand i,#ghost{display:none}header{gap:5px}#brand{padding:9px}h1{letter-spacing:.06em}footer{gap:3px}#telemetry{min-width:137px}#mode{font-size:9px}#experiment{min-width:143px}#experiment .row,.row{gap:4px}#experiment kbd{display:none}#timeline{width:100%;gap:6px}dialog{padding:14px}td{font-size:11px}}
+#mission{position:absolute;top:calc(var(--pad) + 100px);right:var(--pad);padding:12px 16px;min-width:230px}
+#task{font-size:17px;font-weight:650;margin:3px 0}#instruction{color:#cbe1ec;font-size:13px}#arrow{display:inline-block;font-size:28px}#progress{height:3px;background:var(--mint);margin-top:8px}#stat{color:var(--mint)}
+@media(max-height:650px),(max-width:820px){#mission{top:66px;right:12px;min-width:165px;padding:7px}#task{font-size:14px}#instruction{font-size:12px}}
 </style>
 </head><body>
 <canvas id="view" tabindex="0" aria-label="Breakwater movement test. Press H for controls."></canvas>
 <div id="hud">
 <header>
-<section id="brand"><div id="mark"></div><div><h1>FIELDLAB <i>14</i></h1><small>Breakwater</small></div></section>
+<section id="brand"><div id="mark"></div><div><h1>FIELDLAB <i>15</i></h1><small>Switchback</small></div></section>
 <nav><button id="slow"><kbd>T</kbd>¼ speed</button><button id="ghost"><kbd>V</kbd>Traces</button><button id="review"><kbd>R</kbd>Replay</button><button id="help"><kbd>H</kbd>Controls</button></nav>
-</header>
+</header><section id="mission"><small id="stat"></small><div class="row"><span id="arrow">↑</span><div><div id="task"></div><div id="instruction"></div></div></div><div id="progress"></div></section>
 <section id="debug" class="label" hidden></section><div id="toast" role="status"></div>
 <div id="bottom">
 <div id="timeline" hidden><button id="play">Play</button><input aria-label="Replay time" id="scrub" type="range" min="0" step="1" value="0"><small id="time"></small><button id="echo">Echoes</button><button id="save">Export</button><button id="live" class="active">Live</button></div>
@@ -60,11 +63,14 @@ nav button{padding:7px 9px;font-size:12px}#telemetry,#experiment{min-width:165px
 <div id="tips"></div>
 </div></div>
 <dialog id="panel"><button id="close">Resume</button><small>Fieldlab 14 &nbsp; / &nbsp; Breakwater</small><h2>Find the breaking point</h2>
-<p>Start on the stairs. Walk up a few treads, reverse, then jump off the side. Switch between adaptive feet and clip playback to see what changed. Replay freezes the last eight seconds so you can orbit the runner and scrub through a landing. Turn on Echoes to see three earlier poses.</p>
+<p>Chase the bright diamond. Green means cross, gold means stop, pink means jump. A white ring previews the next target. Some barriers require a sprint jump. The purple pad boosts your jump. Switch between adaptive feet and clip playback to see what changed. Replay freezes the last eight seconds so you can orbit the runner and scrub through a landing. Turn on Echoes to see three earlier poses.</p>
 <table><thead><tr><th>Action</th><th>Keyboard &amp; mouse</th><th>Xbox layout</th></tr></thead>
 <tbody>
+<tr><td>Flag strange motion</td><td>M</td><td>Click left stick</td></tr>
+<tr><td>Skip target</td><td>K</td><td>D-pad ↓</td></tr>
+<tr><td>Free roam · restart</td><td>N · J</td><td>Tap ↑ · hold ↑</td></tr>
 <tr><td>Move · walk · sprint</td><td>WASD · Ctrl or Z · Shift</td><td>Left stick · tilt · RT</td></tr>
-<tr><td>Look · zoom</td><td>Click court, mouse · wheel</td><td>Right stick · D-pad ↑↓</td></tr>
+<tr><td>Look · zoom</td><td>Click court, mouse · wheel</td><td>Right stick · D-pad ↑↓ in replay</td></tr>
 <tr><td>Side camera · jump</td><td>C · Space</td><td>RB · A</td></tr>
 <tr><td>Stairs · sprint lane · ramp</td><td>1 · 2 · 3</td><td>D-pad ← →</td></tr>
 <tr><td>Compare · replay echoes</td><td>B</td><td>LB</td></tr>
@@ -75,7 +81,7 @@ nav button{padding:7px 9px;font-size:12px}#telemetry,#experiment{min-width:165px
 <tr><td>Controls · free pointer</td><td>H · Esc</td><td>Menu</td></tr>
 <tr><td>Hide interface · fullscreen</td><td>U · Enter</td><td>—</td></tr>
 </tbody></table>
-<p>Try the same stationary shove on firm and low grip. Grip affects this experiment only. The orange runner uses a precomputed balance curve. The low catch is an animated fallback. The side camera keeps the original movement axes.</p>
+<p>Try the same stationary shove on firm and low grip. Grip selects the shove test friction. Colored surfaces independently affect movement. The orange runner uses a precomputed balance curve. The low catch is an animated fallback. The side camera keeps the original movement axes.</p>
 <div class="row"><button id="audio">Sound off</button><button id="quality">Quality: Auto</button><button id="export">Export motion</button></div>
 </dialog>
 <div hidden id="err"></div>
