@@ -32,7 +32,7 @@ func _ready() -> void:
 	_terrain()
 	add_child(walker)
 	add_child(status)
-	status.position = Vector2(28, 24)
+	status.position = Vector2(20, 16)
 	status.add_theme_font_size_override("font_size", 15)
 	add_child(overlay)
 	add_child(readout)
@@ -117,7 +117,7 @@ func _physics_process(delta: float) -> void:
 		camera.position = target + Vector3(2, 2, 6)
 		camera.look_at(target)
 		camera.size = 4.5
-	status.text = "FIELDLAB   /   09      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
+	status.text = "FIELDLAB   /   10      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
 		steps.size(), walker.skin.state.capitalize(), "ON" if walker.guard_edges else "OFF", walker.position.y]
 	var solver = walker.skin.stance
 	var active: bool = walker.skin.assisted and solver.predictive
@@ -132,10 +132,11 @@ func _physics_process(delta: float) -> void:
 	status.text += "\nM Mode   %s     ·     B Pose scores %s" % [solver.MODES[solver.policy], "on" if show_options else "off"]
 	status.text += "     ·     F9 Population"
 	if population:
-		status.text += "   N %d   U %s   [ ] %.1f ms   Avg %.2f ms   L0–5 %s" % [
-			COUNTS[group_index],"Auto" if population.adaptive else "All",population.budget/1000,
+		status.text += "\nT %s   N %d   U %s   [ ] %.1f ms   Avg %.2f ms   L0–5 %s" % [
+			["Sweeps","Shared","Shared + smooth"][population.variant],COUNTS[group_index],"Auto" if population.adaptive else "All",population.budget/1000,
 			population.average/1000,str(population.mix)]
-	overlay.position.y = 175 if show_options else 100
+	readout.position.y = 120 if population else 100
+	overlay.position.y = readout.position.y + (75 if show_options else 0)
 	if show_options:
 		display_scores(solver,active)
 
@@ -177,6 +178,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 					group_index = (group_index+1)%COUNTS.size()
 					population.setup(self,COUNTS[group_index])
 					restart()
+			KEY_T:
+				if population:
+					population.cycle_variant()
 			KEY_U:
 				if population:
 					population.adaptive = not population.adaptive
@@ -184,7 +188,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			KEY_BRACKETLEFT, KEY_BRACKETRIGHT:
 				if population:
 					population.budget = clampf(population.budget+(500 if event.keycode==KEY_BRACKETRIGHT else -500),500,10000)
-					population.allowance = population.budget-200
+					population.allowance = maxf(0,population.budget*population.target_share-200)
 			KEY_M:
 				var solver = walker.skin.stance
 				walker.skin.change_mode((solver.policy+1)%solver.MODES.size())

@@ -9,6 +9,10 @@ func run():
 	lab.set_physics_process(false)
 	lab.camera.position += Vector3(0,0,28)
 	var sim = preload("res://motion/population.gd").new()
+	# Reproduce the 09 comparison. The updated test is scaling.gd.
+	sim.accelerated = false
+	sim.smooth = false
+	sim.target_share = 1.0
 	var floor_only := "--floor" in OS.get_cmdline_user_args()
 	var out := FileAccess.open(OS.get_cmdline_user_args()[0],FileAccess.WRITE)
 	out.store_line("count,round,adaptive,tick,us,L0,L1,L2,L3,L4,L5,updates,allowance")
