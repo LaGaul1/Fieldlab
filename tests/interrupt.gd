@@ -27,6 +27,12 @@ func run():
 	await physics_frame
 	var body = lab.walker
 	var s = body.skin.stance
+	var args := OS.get_cmdline_user_args()
+	if args.has("--single"): s.policy = 0
+	if args.has("--economy"): s.policy = 1
+	if args.has("--full"): s.policy = 2
+	if args.has("--radius"): s.policy = 3
+	print("Interrupting ",s.MODES[s.policy])
 	for speed in [1.0,2.5]:
 		var forward: Vector2 = Vector2.RIGHT * speed / body.SPEED
 		for step in [0,6,12,18,24,30,36,42,48,54,60,66,72,78,84,90,96,102]:
@@ -46,6 +52,7 @@ func run():
 					active += 1
 				body.drive(next,command=="jump",1.0/60)
 				var dx: Vector3 = body.position-before
+				check(s.options.adjustment.is_zero_approx() and s.options.target.is_zero_approx(),"Stale multi-pose target " + command)
 				var error: float = (Vector2(dx.x,dx.z)-next*body.SPEED/60).length()
 				if command == "jump":
 					# move_and_slide includes depenetration on takeoff. Compare
@@ -79,6 +86,7 @@ func run():
 	for tick in 55:
 		body.drive(Vector2.LEFT,false,1.0/60)
 	check(body.position.x>0.22 and body.position.x<0.24,"Expected wall")
+	check(s.options.adjustment.is_zero_approx() and not s.options.valid,"Blocked multi-pose forecast")
 	check(s.preview.confidence==0 and not s.legs[0].forecast and not s.legs[1].forecast,"Blocked prediction")
 	# Check a changing direction each tick, including analog input under full speed.
 	body.reset(Vector3(0,0.002,15))

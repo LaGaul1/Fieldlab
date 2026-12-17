@@ -3,6 +3,10 @@ extends RefCounted
 # Poses are read in world metres. Only the visual skeleton is modified.
 var preview := preload("res://motion/preview.gd").new()
 var predictive := true
+const MODES := ["Single", "Economy", "Full", "Radius", "Direct"]
+var policy := 4
+var radius_reserve := 0.0
+var options := preload("res://motion/options.gd").new()
 var sk: Skeleton3D
 var actor: CharacterBody3D
 var legs := []
@@ -29,7 +33,10 @@ func _init(body: CharacterBody3D):
 
 func restore():
 	for i in saved:
-		sk.set_bone_pose(i,saved[i])
+		if i == pelvis:
+			sk.set_bone_pose_position(i,saved[i])
+		else:
+			sk.set_bone_pose_rotation(i,saved[i])
 	saved.clear()
 
 
@@ -37,6 +44,8 @@ func clear():
 	restore()
 	drop = 0
 	preview.reset()
+	options.reset()
+	radius_reserve = 0.0
 	last_clip = ""
 	for leg in legs:
 		leg.pivot = ""
@@ -150,11 +159,11 @@ func apply(clip: String, grounded: bool, delta: float, travel: Vector3, player: 
 			leg.pivot = ""
 			leg.previous = null
 	last_clip = clip
-	saved[pelvis] = sk.get_bone_pose(pelvis)
+	saved[pelvis] = sk.get_bone_pose_position(pelvis)
 	var need := 0.0
 	for leg in legs:
 		for i in [leg.thigh,leg.calf,leg.foot]:
-			saved[i] = sk.get_bone_pose(i)
+			saved[i] = sk.get_bone_pose_rotation(i)
 		plan(leg,clip,delta,travel)
 		var v := point(leg.thigh) - Vector3(leg.target)
 		var reach: float = leg.reach
@@ -162,10 +171,20 @@ func apply(clip: String, grounded: bool, delta: float, travel: Vector3, player: 
 	drop = move_toward(drop,minf(need,0.14),delta * 1.4)
 	var parent := sk.get_bone_global_pose(sk.get_bone_parent(pelvis))
 	var transfer := preview.lean(legs,delta) if predictive else Vector3.ZERO
-	var local := (sk.global_transform.basis * parent.basis).inverse() * (Vector3.DOWN * drop + transfer)
+	var desired := Vector3.DOWN * drop + transfer
+	if (policy == 1 or policy == 2 or policy == 4) and predictive:
+		desired += options.update(self,policy,desired,delta)
+	elif options.valid:
+		options.reset()
+	var local := (sk.global_transform.basis * parent.basis).inverse() * desired
 	sk.set_bone_pose_position(pelvis,sk.get_bone_pose_position(pelvis) + local)
 	for leg in legs:
 		solve(leg)
+	if policy == 3 and predictive:
+		# The reversal chord is twice the current root-relative ankle radius.
+		var a := (point(legs[0].foot)-actor.global_position).slide(Vector3.UP)
+		var b := (point(legs[1].foot)-actor.global_position).slide(Vector3.UP)
+		radius_reserve = exp(-2.0*sqrt(0.5*(a.length_squared()+b.length_squared()))/0.60)
 
 
 func rotate_bone(i: int, global_basis: Basis):
@@ -200,3 +219,7 @@ func solve(leg: Dictionary):
 	aim(leg.calf,leg.foot,hip+axis*distance)
 	rotate_bone(leg.foot,foot_basis)
 	leg.error = point(leg.foot).distance_to(leg.target)
+
+
+func evaluate_now():
+	options.inspect_pose(self)

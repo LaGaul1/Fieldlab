@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fieldlab 08 · Movement potential</title>
+<style>
+:root{color-scheme:dark;--bg:#0b141d;--panel:#101e2a;--border:#293e4d;--ink:#ecf5fa;--muted:#a4bbcd;--teal:#62e2cd;--gold:#ffb468;--blue:#92b7ff;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:14px/1.45 system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+main{max-width:1250px;margin:auto;padding:24px 28px}
+header,.row,.between,.steps,.legend,.rail{display:flex;align-items:center;gap:12px}
+header,.between{justify-content:space-between;flex-wrap:wrap}
+.mini{font:600 11px/1.45 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.brand{color:var(--teal);display:flex;align-items:center;gap:9px;font-size:12px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,2.65vw,32px);line-height:1.16;letter-spacing:-.036em;margin-top:6px;font-weight:650}
+h2{font-size:16px;letter-spacing:-.012em}
+p,footer,small,summary{color:var(--muted);font-size:13px}
+button,select{font:inherit;background:#172937;color:var(--ink);padding:8px 12px;border:1px solid #395363;border-radius:7px;cursor:pointer}
+select{max-width:100%}
+button:hover,select:hover{border-color:#75c9dd;color:white}
+:focus-visible{outline:2px solid white;outline-offset:2px}
+#toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+label{display:block;margin-bottom:5px}
+#policies{display:flex;border-radius:8px;padding:3px;background:#142431;border:1px solid var(--border)}
+#policies button{color:var(--muted);background:none;border:0;padding:6px 12px;font-size:14px;font-weight:550}
+#policies [aria-pressed="true"]{background:var(--chosen);color:#081821}
+#policies button:hover{box-shadow:inset 0 0 0 1px var(--chosen)}
+.shell{margin-top:20px;border:1px solid var(--border);border-radius:14px;background:var(--panel);overflow:hidden}
+#views{display:grid;grid-template-columns:1fr 1.08fr 1fr}
+#views>section{min-width:0;padding:17px 19px}
+#views>section+section{border-left:1px solid var(--border)}
+canvas{display:block;width:100%}
+#pose,#map{height:282px;margin:10px 0}
+.legend{gap:16px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.legend span{white-space:nowrap}
+.dot{display:inline-block;height:8px;width:8px;border-radius:50%;margin-right:6px;background:var(--clr)}
+#left,#right{font-family:var(--mono);font-size:12px;color:var(--ink)}
+.big{font-weight:620;letter-spacing:-.045em;font-size:44px;color:var(--teal);line-height:1.15}
+#overall{border:none;background:none;padding:0;text-align:left}
+#overall small{margin-left:6px;font-weight:500}
+#perAction{display:grid;gap:3px;margin:10px 0}
+#perAction button{display:grid;grid-template-columns:66px minmax(28px,1fr) 47px;gap:9px;align-items:center;color:#d8e8f1;border:1px solid transparent;background:none;font-size:13px;padding:6px 6px;text-align:left}
+#perAction button:hover,#perAction [aria-pressed="true"]{border-color:#3c6478;background:#182e3c}
+#perAction strong{font:600 14px var(--mono);text-align:right}
+.track{height:6px;background:#263c4b;border-radius:4px;overflow:hidden}
+.fill{display:block;height:100%;border-radius:4px}
+#pointer{font-size:12px}
+#chartSection{border-top:1px solid var(--border);padding:16px 19px 12px}
+#chart{height:156px;touch-action:none;cursor:crosshair;margin-top:4px}
+#trace,#delta{font-weight:600;background:#12222f;border-color:var(--border);padding:5px 9px}
+#delta{font-size:13px;color:#bdd3e7}
+#delta[aria-pressed="true"]{color:var(--teal);border-color:var(--teal)}
+#timeline .row{flex-wrap:wrap;gap:8px}
+#timeline .legend{gap:22px}
+#timeline b{font-family:var(--mono);color:var(--ink);font-size:13px}
+.rail{margin-top:6px;gap:10px}
+.rail button{padding:6px 10px;height:36px;font-weight:600}
+#play{min-width:80px;color:#09241f;background:var(--teal);border:none}
+#range{min-width:35px;flex:1;accent-color:var(--teal);cursor:pointer}
+#clock{font:13px var(--mono);white-space:nowrap;min-width:148px;text-align:right}
+#rate{height:36px;padding:4px}
+footer{margin-top:14px}
+footer p{margin:6px 0 10px}
+summary{cursor:pointer;color:#d1e1ee}
+details p{max-width:940px}
+#footnote{color:#d3e1eb}
+#forks{margin-top:28px;border-top:1px solid var(--border);padding:24px 0 12px}
+#forks .mini.brand{color:var(--blue)}
+#forks h2{font-size:24px;letter-spacing:-.025em;margin:5px 0 1px}
+#forks h3{font-size:15px;margin:0;letter-spacing:-.01em}
+#forks .shell{margin-top:14px}
+#forkGrid{display:grid;grid-template-columns:1.85fr 1fr}
+#forkGrid>section{min-width:0;padding:18px 19px}
+#forkGrid>section+section{border-left:1px solid var(--border)}
+#choices{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin:14px 0 11px}
+#choices button{font:12px var(--mono);border:1px solid transparent;border-radius:6px;background:#142635;padding:10px 0;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--muted);min-width:0}
+#choices button:hover{background:#1a3547}
+#choices button[aria-pressed=true]{background:#213a4d;border-color:var(--blue);color:white}
+#choices b{color:var(--blue);font-size:13px}
+#choices strong{color:var(--teal);font-size:15px}
+.level,.stack{width:55%;height:60px;display:flex;flex-direction:column-reverse;gap:3px}
+.level{background:#273d4e;border-radius:2px;overflow:hidden}
+.level i{background:var(--blue)}
+.stack{margin-top:6px}
+.stack i{background:#293f50;border-radius:2px;flex:1}
+.stack .in{background:var(--teal)}
+#stats{display:grid;grid-template-columns:repeat(3,1fr);margin:10px 0 12px;gap:6px}
+#stats b{font-size:21px;display:block;letter-spacing:-.025em}
+#stats small{font-size:12px}
+#observed{color:var(--teal)}
+#estimate,#picked{color:var(--blue)}
+#margins{margin:8px 0}
+.margin{display:grid;grid-template-columns:60px 1fr 62px;gap:8px;font-size:13px;line-height:23px;align-items:center}
+.margin b{font:600 13px var(--mono);text-align:right}
+.margin i{height:6px;position:relative;background:#223747}
+.margin i:before{content:'';position:absolute;left:50%;top:-4px;height:14px;width:1px;background:#b0bfcb}
+.margin em{position:absolute;height:100%;border-radius:2px}
+#protocol{border-top:1px solid var(--border);padding:14px 19px 16px}
+#protocol p+p{margin-top:6px}
+#protocol b{color:var(--ink)}
+@media(max-width:1010px){
+ #forkGrid{display:block}
+ #forkGrid>section+section{border-top:1px solid var(--border);border-left:0}
+}
+@media(max-width:680px){
+ #forkGrid>section,#protocol{padding:14px}
+ #choices{grid-template-columns:repeat(6,1fr)}
+ #choices button{gap:5px;padding:7px 0}
+ .level,.stack{height:36px}
+ #stats b{font-size:18px}
+ #forks .legend{gap:8px}
+ #forks .row{flex-wrap:wrap}
+}
+@media(max-width:990px){main{padding:18px 14px}#views{grid-template-columns:1fr 1fr}#views>section:last-child{grid-column:1/3;border-left:0;border-top:1px solid var(--border)}#perAction{grid-template-columns:1fr 1fr;gap:3px 20px}#scoreBox{display:grid;grid-template-columns:150px 1fr;align-items:center;column-gap:14px}#scoreBox>div:first-child{display:block}#pointer{grid-column:1/3}.big{display:block}#pose,#map{height:252px}}
+@media(max-width:655px){#views{display:block}#views>section{padding:14px}#views>section+section{border-top:1px solid var(--border);border-left:0}#scoreBox{display:block}#scoreBox>div:first-child{display:flex}#perAction{grid-template-columns:1fr}#timeline{gap:6px}#chartSection{padding:12px 10px}#timeline .legend{gap:10px}#clock{min-width:0;font-size:12px;text-align:left}#range{flex-basis:100%;order:-1;margin:3px 0}.rail{flex-wrap:wrap;gap:7px}.rail button{padding:5px 9px}#clock{flex:1;white-space:normal}#play{min-width:57px}#toolbar{gap:9px}#policies button{padding:6px 9px}.big{display:inline}#pose,#map{height:274px}}
+</style>
+<main>
+<header>
+<div><div class="mini brand"><svg width="23" height="17" viewBox="0 0 23 17" aria-hidden="true"><path d="M1 15 8 5 14 12 22 2M8 5 19 5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="5" r="3" fill="currentColor"/></svg>Fieldlab · 08</div>
+<h1>Movement potential</h1></div>
+<div id="toolbar">
+<div><label class="mini" for="course">Course</label><select id="course"></select></div>
+<div><label class="mini" for="phase">Phase</label><select id="phase" title="Jump to an observed change of foot phase"></select></div>
+<div><label class="mini" id="policyLabel">Strategy</label><div id="policies" role="group" aria-labelledby="policyLabel"></div></div>
+</div>
+</header>
+<div class="shell">
+<div id="views">
+<section>
+<div class="between"><h2>Body geometry</h2><span class="mini">Side · X / Y</span></div>
+<canvas id="pose" aria-label="Projected body joints with foot trajectories and ground samples"></canvas>
+<div class="legend"><span><i class="dot" style="--clr:var(--teal)"></i>Left <b id="left"></b></span><span><i class="dot" style="--clr:var(--gold)"></i>Right <b id="right"></b></span></div>
+</section>
+<section>
+<div class="between"><h2>Possible moves</h2><span class="mini">Plan · X / Z</span></div>
+<canvas id="map" aria-label="Six movement endpoints projected onto the ground plane"></canvas>
+<div class="between"><small>160 ms ahead</small><small id="jump"></small></div>
+</section>
+<section id="scoreBox">
+<div class="between"><div><h2>Pose readiness</h2><small>Geometric estimate</small></div><button id="overall" title="Trace the combined readiness score"><span class="big" id="score"></span><small>/ 100</small></button></div>
+<div id="perAction"></div>
+<p id="pointer">Select a move to isolate its score over time.</p>
+</section>
+</div>
+<section id="chartSection">
+<div class="between" id="timeline">
+<div class="row"><h2>Score history</h2><select id="trace" aria-label="Trace a readiness score"></select><button id="delta" title="Plot the difference in points from Single at each frame" aria-pressed="false">Δ vs Single</button></div>
+<div class="legend" id="key"></div>
+</div>
+<canvas id="chart" aria-label="Scores by strategy versus time in seconds. Select a point or drag to inspect."></canvas>
+<div class="rail">
+<button id="play">Play</button>
+<select id="rate" aria-label="Playback speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1">1×</option></select>
+<div class="steps"><button id="prev" aria-label="Previous frame">‹</button><button id="next" aria-label="Next frame">›</button></div>
+<input type="range" id="range" min="0" step="1" value="0" aria-label="Capture frame">
+<output id="clock" for="range"></output>
+</div>
+</section>
+</div>
+<footer>
+<p id="footnote"><b>Readiness is a geometric heuristic.</b> Each move scores 30% on foot contact and leg reach, 70% on ankle sweep. Smaller sweeps score higher. A blocked move scores zero. Readiness combines 75% of the six scores’ mean with 25% of the lowest score. It does not predict what the player will do.</p>
+<p>During steady travel, Direct matches Economy and Radius matches Single.</p>
+<details><summary>Reading the diagrams</summary>
+<p>The side view moves with the controller. Short grey marks show terrain sampled under each heel and forefoot. Faint trails trace recent ankle positions relative to the body. The plan view places the current controller at the center, with +X forward and +Z to the right. A ring distinguishes a jump from forward travel when their horizontal projections coincide. Vertical jump displacement is shown separately.</p>
+<p>Single uses the earlier one-path controller. Economy and Full compare several moves. All three recordings are scored with the same independent geometric evaluation after the pose is solved. The bars show individual scores. They do not sum to 100.</p>
+<p>Drag the timeline or use the arrow keys with the slider focused. Select a phase to jump to an observed change, then switch strategy to compare that instant. The selected strategy is drawn last when lines overlap. Choose Δ vs Single to see the difference in score points from the earlier controller at each frame.</p>
+</details>
+</footer>
+<section id="forks" hidden aria-labelledby="forkTitle">
+<div class="between">
+<div><div class="mini brand">Held-out test · 300 ms</div>
+<h2 id="forkTitle">How many moves stayed within budget?</h2>
+<p>Each pose starts six separate runs. These tests are independent of the timeline above.</p></div>
+<div class="row">
+<div><label class="mini" for="condition">Condition</label>
+<select id="condition"><option value="flat_walk">Level walk</option><option value="flat_jog">Level jog</option><option value="stairs_walk">Stair ascent</option></select></div>
+<div><label class="mini" for="strategy">Strategy</label>
+<select id="strategy"><option value="0">Single</option><option value="1">Economy</option><option value="2">Full</option><option value="4" selected>Direct</option><option value="5">Radius</option></select></div>
+</div>
+</div>
+<div class="shell">
+<div id="forkGrid">
+<section>
+<div class="between"><h3>Gait phase →</h3><div class="legend">
+<span><i class="dot" style="--clr:var(--blue)"></i>Readiness / 100</span>
+<span><i class="dot" style="--clr:var(--teal)"></i>Within budget / 6</span></div></div>
+<div id="choices" role="group" aria-label="Choose a phase of the gait cycle"></div>
+<div class="between"><small>Select a phase to inspect each move.</small><small id="meanCount"></small></div>
+</section>
+<section>
+<div class="between"><h3>Selected pose</h3><span class="mini" id="picked"></span></div>
+<div id="stats"><div><small>Ankle radius</small><b id="radius"></b></div><div><small>Readiness</small><b id="estimate"></b></div><div><small>Within budget</small><b id="observed"></b></div></div>
+<div class="between"><h3>Acceleration margin</h3><small>m/s²</small></div>
+<div id="margins"></div>
+<div class="between"><small style="color:var(--gold)">− Over budget</small><small style="color:var(--teal)">+ Under budget</small></div>
+</section>
+</div>
+<div id="protocol">
+<p><b>How the budget works</b> · For each condition and command, the limit is the 75th percentile of root mean square (RMS) ankle acceleration across 12 Single calibration poses. Each held-out run measures RMS ankle acceleration over the first 300 ms after the command. The margin is the limit minus that measurement. Zero counts as within budget.</p>
+<p><b>What changes</b> · Direct uses Economy’s pose search and Single’s turning response. Radius adjusts turning using ankle distance from the body’s vertical axis. The ankle radius shown here is the RMS of those two distances.</p>
+</div>
+</div>
+</section>
+</main>
+<script>
+'use strict';
+const data=/*CAPTURE*/;
+const $=id=>document.getElementById(id);
+const names=['Readiness','Forward','Stop','Left','Right','Reverse','Jump'];
+const modes=['Single','Economy','Full'];
+const courses={walk:'Level walk',jog:'Level jog',stairs:'Stair ascent',paving:'Uneven paving',ramp:'Ramp ascent'};
+const ink='#ecf5fa',muted='#a4bbcd',teal='#62e2cd',gold='#ffb468',slate='#355061',bg='#101e2a';
+const colors=[gold,teal,'#92b7ff'];
+const course=$('course'),phase=$('phase'),trace=$('trace'),range=$('range'),play=$('play');
+let mode=1,index=0,metric=0,run,frames,keys,peaks,delta=false,active=false,lastTime=0,startTime=0,playingId,raf,legends=[],bars=[],tabs=[];
+for(const k of Object.keys(data))course.add(new Option(courses[k]||k,k));
+if(data.walk)course.value='walk';
+for(const [i,name] of modes.entries()){
+ const tab=document.createElement('button');tab.textContent=name;tab.style.setProperty('--chosen',colors[i]);
+ tab.onclick=()=>{mode=i;reload(false)};$('policies').append(tab);tabs.push(tab);
+ const node=document.createElement('span');
+ node.innerHTML='<i class="dot" style="--clr:'+colors[i]+'"></i>'+name+' <b></b>';
+ $('key').append(node);legends.push(node.querySelector('b'));
+}
+for(const [i,name] of names.entries()){
+ trace.add(new Option(name,i));
+ if(!i)continue;
+ const b=document.createElement('button');
+ b.innerHTML='<span>'+name+'</span><span class="track"><span class="fill"></span></span><strong></strong>';
+ b.onclick=()=>select(i===metric?0:i);$('perAction').append(b);bars[i]=b;
+}
+function select(i){metric=i;trace.value=String(i);redraw()}
+$('overall').onclick=()=>select(0);
+trace.onchange=()=>select(+trace.value);
+$('delta').onclick=()=>{
+ delta=!delta;$('delta').setAttribute('aria-pressed',String(delta));historyPlot();
+};
+function reload(reset){
+ stop();run=data[course.value];frames=run[mode];range.max=frames.length-1;
+ if(reset)index=Math.min(Math.round(.4/(frames[1][1]-frames[0][1])),Math.floor(frames.length/3));
+ tabs.forEach((t,i)=>t.setAttribute('aria-pressed',String(i===mode)));
+ phase.replaceChildren();keys=[];
+ let prior='';
+ frames.forEach((f,i)=>{
+  const tag=f[3]+' / '+f[4];
+  if(tag!==prior){
+   keys.push(i);phase.add(new Option('L '+f[3]+' · R '+f[4]+'  /  '+f[1].toFixed(2)+' s',String(i)));prior=tag;
+  }
+ });
+ peaks=frames.reduce((p,f)=>f[8].reduce((a,v)=>Math.max(a,Math.hypot(v[0],v[2])),p),0.01);
+ redraw();
+}
+function surface(id){
+ const node=$(id),w=node.clientWidth,h=node.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);
+ const x=Math.round(w*dpr),y=Math.round(h*dpr);
+ if(node.width!==x||node.height!==y){node.width=x;node.height=y}
+ const c=node.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+ c.lineJoin='round';c.lineCap='round';return {c,w,h};
+}
+function line(c,x,y,u,v,color,width=1,dash=[]){
+ c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dash);c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke();c.setLineDash([]);
+}
+function dot(c,x,y,r,fill,stroke,width=1.5){
+ c.beginPath();c.arc(x,y,r,0,Math.PI*2);if(fill){c.fillStyle=fill;c.fill()}
+ if(stroke){c.lineWidth=width;c.strokeStyle=stroke;c.stroke()}
+}
+function text(c,t,x,y,col=muted,align='center',size=11){
+ c.textAlign=align;c.textBaseline='middle';c.font='500 '+size+'px ui-monospace,Consolas,monospace';c.fillStyle=col;c.fillText(t,x,y);
+}
+function skeleton(f){
+ const {c,w,h}=surface('pose'),p=f[6],scale=Math.min((h-15)/2.22,(w-25)/1.7);
+ if(scale<=0)return;
+ const ox=w*.487,oy=h*.804,X=q=>ox+scale*q[0],Y=q=>oy-scale*q[1];
+ const grid=scale*.25;
+ for(let i=-Math.ceil(ox/grid);ox+i*grid<w;i++)line(c,ox+i*grid,0,ox+i*grid,h,i?'#1b3140':slate);
+ for(let i=-Math.ceil(oy/grid);oy+i*grid<h;i++)line(c,0,oy+i*grid,w,oy+i*grid,i?'#1b3140':slate);
+ const axisX=12,axisY=h-19;
+ line(c,axisX,axisY,axisX+grid,axisY,muted,2);
+ for(const x of [axisX,axisX+grid])line(c,x,axisY-3,x,axisY+3,muted);
+ text(c,'25 cm',axisX+grid+6,axisY,muted,'left');
+ text(c,'+Y ↑',3,11,muted,'left');text(c,'+X →',w-4,h-18,muted,'right');
+ for(const [j,k] of [6,7,11,12].entries()){
+  const y=Y(p[k])+f[7][j]*scale;
+  line(c,X(p[k])-10,y,X(p[k])+10,y,'#b5bac1',2);
+ }
+ function bone(a,b,col,width,dash=[]){line(c,X(p[a]),Y(p[a]),X(p[b]),Y(p[b]),col,width,dash)}
+ for(let side=1;side>=0;side--){
+  const col=side?gold:teal,k=side?8:3,a=side?15:13;
+  const age=Math.round(0.36/(frames[1][1]-frames[0][1]));
+  for(let i=Math.max(index-age+1,1);i<=index;i++){
+   const u=frames[i-1][6][k+2],v=frames[i][6][k+2];c.globalAlpha=.1+.55*(1-(index-i)/age);
+   line(c,X(u),Y(u),X(v),Y(v),col,1.8);
+  }
+  c.globalAlpha=1;
+  bone(1,a,col,1.8);bone(a,a+1,col,1.8);
+  for(const n of [a,a+1])dot(c,X(p[n]),Y(p[n]),2.6,bg,col,1.4);
+  bone(0,k,col,2);
+  for(const [l,r] of [[0,1],[1,2],[2,3],[3,4],[4,2]])bone(k+l,k+r,col,l<2?3:2,side&&l<2?[6,4]:[]);
+  for(let j=k;j<=k+4;j++)dot(c,X(p[j]),Y(p[j]),j<k+3?3.9:2.5,bg,col,1.8);
+ }
+ bone(0,1,ink,3);bone(1,2,ink,2);
+ for(let i=0;i<2;i++)dot(c,X(p[i]),Y(p[i]),4,bg,ink,1.8);
+ dot(c,X(p[2]),Y(p[2])-6,scale*.086,bg,ink,2);
+ text(c,'Δ pelvis '+(1000*Math.hypot(...f[9])).toFixed(1)+' mm',w-4,11,muted,'right');
+}
+function overhead(f){
+ const {c,w,h}=surface('map'),x=w/2,y=h/2;
+ const radius=Math.min(x-56,y-39),s=radius/peaks;
+ if(radius<=0)return;
+ for(const r of [radius/2,radius])dot(c,x,y,r,null,slate,1);
+ line(c,x-radius-9,y,x+radius+9,y,slate,1,[3,4]);line(c,x,y-radius-9,x,y+radius+9,slate,1,[3,4]);
+ text(c,'+X →',w-4,10,muted,'right');text(c,'+Z ↓',w-4,h-11,muted,'right');
+ text(c,'r '+(100*peaks).toFixed(0)+' cm',2,10,muted,'left');
+ const ends=f[8].map(p=>[x+p[0]*s,y+p[2]*s]);
+ const labels={1:['FWD',x+radius+9,y-12,'left'],3:['LEFT',x,y-radius-20,'center'],4:['RIGHT',x,y+radius+20,'center'],5:['REV',x-radius-9,y-8,'right']};
+ for(const i of [1,3,4,5]){
+  const [u,v]=ends[i-1],highlight=metric===i;
+  const color=highlight?gold:metric===0?teal:'#80a8bc';
+  line(c,x,y,u,v,color,highlight?3:2);
+  dot(c,u,v,4.8,bg,color,2.6);
+  const [t,m,n,align]=labels[i];text(c,t,m,n,color,align);
+ }
+ const [jx,jy]=ends[5],jumpColor=metric===6?gold:'#92b7ff';
+ dot(c,jx,jy,11,null,jumpColor,2);text(c,'Jump',jx,jy+24,jumpColor);
+ const [sx,sy]=ends[1];
+ dot(c,sx,sy,6,metric===2?gold:ink,bg,1);text(c,'Stop',sx-9,sy+16,metric===2?gold:ink,'right');
+ $('jump').textContent='Jump ΔY '+(f[8][5][1]*100).toFixed(1)+' cm';
+}
+function historyPlot(){
+ const {c,w,h}=surface('chart');
+ const a=frames[0][1],b=frames[frames.length-1][1],left=34,right=w-20,top=10,bottom=h-26;
+ const value=(i,j)=>run[i][j][5][metric]-(delta?run[0][j][5][metric]:0);
+ let low=0,high=100;
+ if(delta){
+  let peak=0;
+  for(let j=0;j<frames.length;j++)peak=Math.max(peak,Math.abs(value(1,j)),Math.abs(value(2,j)));
+  high=2*Math.max(1,Math.ceil(peak/2));low=-high;
+ }
+ const X=t=>left+(t-a)/(b-a)*(right-left),Y=v=>bottom-(v-low)*(bottom-top)/(high-low);
+ for(let j=0;j<=4;j++){
+  const v=low+(high-low)*j/4;
+  line(c,left,Y(v),right,Y(v),j%2?'#213642':slate);text(c,String(v),left-8,Y(v),muted,'right');
+ }
+ const ticks=Math.max(3,Math.min(10,Math.floor((right-left)/82)));
+ for(let n=0;n<=ticks;n++){
+  const t=a+(b-a)*n/ticks;line(c,X(t),top,X(t),bottom,'#203441');
+  text(c,t.toFixed(1)+'s',X(t),bottom+15);
+ }
+ for(const i of [0,1,2].filter(i=>i!==mode).concat(mode)){
+  c.strokeStyle=colors[i];c.lineWidth=i===mode?2.1:1.5;c.globalAlpha=i===mode?1:.68;c.beginPath();
+  for(let j=0;j<frames.length;j++)c.lineTo(X(frames[j][1]),Y(value(i,j)));c.stroke();c.globalAlpha=1;
+  const v=value(i,index);
+  legends[i].textContent=delta?(v>=.005?'+':'')+(Math.abs(v)<.005?0:v).toFixed(2):v.toFixed(1);
+ }
+ const x=X(frames[index][1]);line(c,x,top,x,bottom,ink,1.4);
+ dot(c,x,Y(value(mode,index)),4.4,colors[mode],bg,1.8);
+}
+function redraw(){
+ const f=frames[index];range.value=index;$('clock').textContent='F '+f[0]+' · '+f[1].toFixed(3)+' s';
+ $('left').textContent=f[3];$('right').textContent=f[4];$('score').textContent=f[5][0].toFixed(1);
+ const low=Math.min(...f[5].slice(1));
+ for(let i=1;i<=6;i++){
+  const score=f[5][i],b=bars[i],fill=b.querySelector('.fill');b.setAttribute('aria-pressed',String(i===metric));
+  b.querySelector('strong').textContent=score.toFixed(1);fill.style.width=score+'%';fill.style.background=score===low?gold:teal;
+ }
+ $('pointer').textContent='Lowest in amber. Select a move to trace its score.';
+ let k=0;while(k+1<keys.length && keys[k+1]<=index)k++;
+ phase.selectedIndex=k;skeleton(f);overhead(f);historyPlot();
+}
+function jumpTo(i){stop();index=Math.min(frames.length-1,Math.max(0,i));redraw()}
+function stop(){cancelAnimationFrame(playingId);active=false;play.textContent='Play'}
+function tick(t){
+ if(!active)return;
+ const dt=t-lastTime;lastTime=t;startTime+=dt/1000*Number($('rate').value);
+ const was=index;
+ while(index+1<frames.length && frames[index+1][1]<=startTime)index++;
+ if(index!==was)redraw();
+ if(index===frames.length-1)stop();else playingId=requestAnimationFrame(tick);
+}
+play.onclick=()=>{
+ if(active){stop();return}
+ if(index===frames.length-1)jumpTo(0);
+ play.textContent='Pause';active=true;startTime=frames[index][1];lastTime=performance.now();playingId=requestAnimationFrame(tick);
+};
+$('prev').onclick=()=>jumpTo(index-1);$('next').onclick=()=>jumpTo(index+1);
+course.onchange=()=>reload(true);phase.onchange=()=>jumpTo(+phase.value);range.oninput=()=>jumpTo(+range.value);
+const chart=$('chart');
+function scrub(e){
+ const r=chart.getBoundingClientRect(),f=(e.clientX-r.left-34)/(r.width-54);
+ const t=frames[0][1]+f*(frames[frames.length-1][1]-frames[0][1]);
+ let a=0,b=frames.length-1;
+ while(a<b){const m=(a+b)>>1;if(frames[m][1]<t)a=m+1;else b=m}
+ jumpTo(a>0&&Math.abs(frames[a-1][1]-t)<Math.abs(frames[a][1]-t)?a-1:a);
+}
+chart.onpointerdown=e=>{chart.setPointerCapture(e.pointerId);scrub(e)};
+chart.onpointermove=e=>{if(chart.hasPointerCapture(e.pointerId))scrub(e)};
+window.onresize=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(redraw)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+reload(true);
+
+// The six-command experiments are separate runs, with their own pose index.
+function setupForks(experiments){
+ if(!experiments)return;
+ const condition=$('condition'),strategy=$('strategy'),choices=$('choices');
+ let poseId=0;
+ $('forks').hidden=false;
+ function load(){
+  const group=experiments[condition.value],poses=group[strategy.value];
+  // Keep the margin scale fixed across all phases and strategies in this condition.
+  const peak=Math.max(0.01,...Object.values(group).flatMap(rows=>rows.flatMap(p=>p.margins.map(Math.abs))));
+  const mean=poses.reduce((s,p)=>s+p.count,0)/poses.length;
+  $('meanCount').textContent='Mean across 12 poses  ·  '+mean.toFixed(2)+' / 6';
+  function choose(pose){
+   poseId=pose.id;
+   poses.forEach((p,i)=>choices.children[i].setAttribute('aria-pressed',String(p.id===poseId)));
+   $('picked').textContent='Phase '+(pose.phase*100).toFixed(1)+'%';
+   $('radius').textContent=(pose.radius*100).toFixed(1)+' cm';
+   $('estimate').textContent=pose.score.toFixed(1);
+   $('observed').textContent=pose.count+' / 6';
+   $('margins').replaceChildren();
+   pose.margins.forEach((v,i)=>{
+    const row=document.createElement('div'),col=v<0?gold:teal;
+    const width=v===0?0:Math.max(.6,50*Math.abs(v)/peak);
+    const num=Math.abs(v),sign=v<0?'−':v>0?'+':'';
+    const display=sign+num.toFixed(num>0&&num<.01?4:2);
+    row.className='margin';
+    row.innerHTML='<span>'+names[i+1]+'</span><i><em></em></i><b>'+display+'</b>';
+    const bar=row.querySelector('em');
+    bar.style.background=col;bar.style.width=width+'%';bar.style[v<0?'right':'left']='50%';
+    row.querySelector('b').style.color=col;row.title=String(v)+' m/s²';
+    $('margins').append(row);
+   });
+  }
+  choices.replaceChildren();
+  for(const p of poses){
+   const b=document.createElement('button'),percent=(100*p.phase).toFixed(1)+'%',score=p.score.toFixed(1);
+   b.setAttribute('aria-label','Gait phase '+percent+', readiness '+score+', '+p.count+' of 6 commands within budget');
+   b.innerHTML='<span>'+percent+'</span><b>'+score+'</b><span class="level"><i style="height:'+p.score+'%"></i></span>'
+     +'<span class="stack">'+'<i class="in"></i>'.repeat(p.count)+'<i></i>'.repeat(6-p.count)+'</span><strong>'+p.count+'</strong>';
+   b.onclick=()=>choose(p);choices.append(b);
+  }
+  choose(poses.find(p=>p.id===poseId));
+ }
+ condition.onchange=()=>{poseId=0;load()};
+ strategy.onchange=load;
+ load();
+}
+setupForks(/*FORKS*/);
+</script>
+</html>
