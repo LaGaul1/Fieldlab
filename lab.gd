@@ -141,7 +141,7 @@ func _physics_process(delta: float) -> void:
 		camera.position = target + Vector3(2, 2, 6)
 		camera.look_at(target)
 		camera.size = 4.5
-	status.text = "FIELDLAB   /   12      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
+	status.text = "FIELDLAB   /   13      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
 		steps.size(), walker.skin.state.capitalize(), "ON" if walker.guard_edges else "OFF", walker.position.y]
 	var solver = walker.skin.stance
 	var active: bool = walker.skin.assisted and solver.predictive
@@ -154,8 +154,12 @@ func _physics_process(delta: float) -> void:
 	status.text += "K Legs %s   P Drift   J Jog %s   " % ["on" if walker.skin.assisted else "off","trial" if walker.skin.trial_jog else "original"]
 	status.text += "WASD Move   F Face   Shift Walk   Space Jump   V View   G Guard   ←→ Steps   C Clear   R Reset   Home Start"
 	status.text += "\nM Mode   %s     ·     B Pose scores %s" % [solver.MODES[solver.policy], "on" if show_options else "off"]
-	status.text += "     ·     F7 Balance     ·     F8 Platform     ·     F9 Population"
-	if split_lab:
+	status.text += "     ·     F6 Recovery   F7 Balance     ·     F8 Platform     ·     F9 Population"
+	if split_lab and split_lab.has_method("choose"):
+		var r = split_lab
+		status.text += "\nL %s   O %s    ·    %s    ·    Error %.1f cm   %s" % [
+			r.MODES[r.mode],r.POLICIES[r.policy],r.state,100*r.error,"Hand contact" if r.hand else "Home replay"]
+	elif split_lab:
 		var br = split_lab.brain
 		status.text += "\nL %s   O %s    ·    %s    ·    Fixed load %.0f%%    ·    Forecast %+.1f cm    ·    Steps %d" % [
 			split_lab.MODES[split_lab.mode],br.NAMES[br.policy],br.state,br.fixed_load*100,br.reserve*100,br.steps]
@@ -202,7 +206,7 @@ func display_scores(solver,active: bool):
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_pressed() and not event.is_echo():
 		match event.keycode:
-			KEY_F7:
+			KEY_F6, KEY_F7:
 				if population:
 					population.close()
 					population = null
@@ -210,10 +214,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 					ferry.close()
 					ferry = null
 				close_view = false
-				if split_lab:
-					leave_split()
-				else:
-					split_lab = preload("res://motion/split.gd").new()
+				var whole: bool = event.keycode==KEY_F6
+				var exiting = split_lab and split_lab.has_method("choose")==whole
+				leave_split()
+				if not exiting:
+					split_lab = preload("res://motion/recovery.gd").new() if whole else preload("res://motion/split.gd").new()
 					split_lab.setup(self)
 				restart()
 			KEY_F8:
@@ -233,7 +238,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 					ferry.setup(self)
 				restart()
 			KEY_O:
-				if split_lab:
+				if split_lab and split_lab.has_method("choose"):
+					split_lab.policy = (split_lab.policy+1)%split_lab.POLICIES.size()
+					restart()
+				elif split_lab:
 					split_lab.brain.policy = (split_lab.brain.policy+1)%3
 					restart()
 				elif ferry:

@@ -1,0 +1,9 @@
+response,standalone_limit_mm,median_us,p95_us
+Passive,0.18,110.0,212
+Ankle,57.23,110.0,171
+Hip,36.32,110.0,161
+Spine,24.56,109.0,159
+Arms,16.51,113.0,161
+Step,68.26,110.0,165
+Brace,163.06,118.0,170
+Drop,,111.0,160

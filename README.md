@@ -1,4 +1,12 @@
-# Fieldlab 12 · Balance on independent supports
+# Fieldlab 13 · Whole-body recovery
+
+Open project.godot with Godot 4.8, run with F5 and press **F6**.
+Use **L** for the push, **O** for available responses and **Home** to replay.
+Keep leg assistance on. Move or jump to cancel. The most revealing pair
+is **Shove** followed by **Same + rail** with Adaptive selected.
+[Read the experiment and reproduce the measurements](reports/RECOVERY.md).
+
+## Fieldlab 12 · Balance on independent supports
 
 Open project.godot in Godot 4.8, press F5 and then **F7**. **L** changes
 floor motion. **O** compares holding, shifting and stepping. **Home**
