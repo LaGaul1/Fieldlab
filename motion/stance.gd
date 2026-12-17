@@ -213,6 +213,8 @@ func apply(clip: String, grounded: bool, delta: float, travel: Vector3, player: 
 	sk.set_bone_pose_position(pelvis,sk.get_bone_pose_position(pelvis) + local)
 	for leg in legs:
 		solve(leg)
+	if balance and balance.enabled and clip=="idle" and balance.has_method("finish"):
+		balance.finish(self)
 	if policy == 3 and predictive:
 		# The reversal chord is twice the current root-relative ankle radius.
 		var a := (point(legs[0].foot)-actor.global_position).slide(Vector3.UP)
