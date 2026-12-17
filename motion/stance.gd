@@ -4,6 +4,7 @@ extends RefCounted
 var preview := preload("res://motion/preview.gd").new()
 var predictive := true
 const MODES := ["Single", "Economy", "Full", "Radius", "Direct"]
+var balance
 var policy := 4
 var recovery := false
 var settling := 0.0
@@ -186,6 +187,7 @@ func apply(clip: String, grounded: bool, delta: float, travel: Vector3, player: 
 	if clip!="idle":
 		settling = 0.0
 	settling = maxf(0,settling-delta)
+	var lean := Vector3.ZERO
 	var need := 0.0
 	for leg in legs:
 		for i in [leg.thigh,leg.calf,leg.foot]:
@@ -193,13 +195,16 @@ func apply(clip: String, grounded: bool, delta: float, travel: Vector3, player: 
 		plan(leg,clip,delta,travel)
 		if settling>0:
 			recover(leg,0 if leg.offset==0.0 else 1)
-		var v := point(leg.thigh) - Vector3(leg.target)
+	if balance and balance.enabled and clip=="idle":
+		lean = balance.solve(self,delta)
+	for leg in legs:
+		var v := point(leg.thigh) + lean - Vector3(leg.target)
 		var reach: float = leg.reach
 		need = maxf(need,v.y - sqrt(maxf(0,reach*reach - v.x*v.x - v.z*v.z)))
 	drop = move_toward(drop,minf(need,0.14),delta * 1.4)
 	var parent := sk.get_bone_global_pose(sk.get_bone_parent(pelvis))
 	var transfer := preview.lean(legs,delta) if predictive else Vector3.ZERO
-	var desired := Vector3.DOWN * drop + transfer
+	var desired := Vector3.DOWN * drop + transfer + lean
 	if (policy == 1 or policy == 2 or policy == 4) and predictive:
 		desired += options.update(self,policy,desired,delta)
 	elif options.valid:

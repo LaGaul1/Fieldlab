@@ -1,4 +1,13 @@
-# Fieldlab 11 · Moving platforms and character contact
+# Fieldlab 12 · Balance on independent supports
+
+Open project.godot in Godot 4.8, press F5 and then **F7**. **L** changes
+floor motion. **O** compares holding, shifting and stepping. **Home**
+restarts the trial. Movement or jump immediately returns control to you.
+**F8** adds turntable and tilt modes via L. **F9** then **Y** starts
+the two-character crossing trials. See [balance results](reports/BALANCE.md)
+for assumptions, measurements and replay instructions.
+
+## Fieldlab 11 · Moving platforms and character contact
 
 Open project.godot with Godot 4.8 and press F5. Press **F8** to ride
 the moving platform. **L** changes motion and **O** toggles the recovery
