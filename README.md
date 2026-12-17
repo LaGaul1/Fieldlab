@@ -1,4 +1,12 @@
-# Fieldlab 10 · Shared collision checks and smoother crowds
+# Fieldlab 11 · Moving platforms and character contact
+
+Open project.godot with Godot 4.8 and press F5. Press **F8** to ride
+the moving platform. **L** changes motion and **O** toggles the recovery
+step. **F9** opens crowd tests with contacts enabled. **I** toggles
+contacts and **N** changes population. See [the test guide](reports/INTERACTION.md)
+for controls, measured results, assumptions and limitations.
+
+## Fieldlab 10 · Shared collision checks and smoother crowds
 
 Open project.godot with Godot 4.8. Press F5 then F9. N cycles the population.
 Use T to compare Sweeps, Shared and Shared + smooth without resetting actors.

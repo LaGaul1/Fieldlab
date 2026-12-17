@@ -3,6 +3,9 @@ extends RefCounted
 const START := Vector3(0,0.002,28)
 const COST := [200,165,75,10,4,0]
 const PERIOD := 6
+var neighbors = preload("res://motion/neighbors.gd").new()
+var interactions := false
+var player_body
 var variant := 2
 var accelerated := true
 var target_share := 0.66
@@ -22,6 +25,8 @@ var hidden := {}
 
 func setup(lab,count: int):
 	close()
+	player_body = lab.walker
+	player_body.collision_mask = 3 if interactions else 1
 	floor_body = lab._box(Vector3(62,0.2,40),Vector3(0,-0.1,28),Color("304762"))
 	deck.setup(floor_body,lab.walker)
 	lab.walker.reset(START)
@@ -31,7 +36,7 @@ func setup(lab,count: int):
 		b.deck = deck if accelerated else null
 		b.interpolate = smooth
 		b.collision_layer = 2
-		b.collision_mask = 1
+		b.collision_mask = 3 if interactions else 1
 		lab.add_child(b)
 		var ring := ceili((sqrt(1.0+i)-1.0)/2)
 		var offset := i-(2*ring-1)*(2*ring-1)
@@ -46,6 +51,8 @@ func setup(lab,count: int):
 	allowance = maxf(0,budget*target_share-COST[0])
 
 func close():
+	if is_instance_valid(player_body):
+		player_body.collision_mask = 1
 	for b in actors:
 		b.free()
 	actors.clear()
@@ -100,13 +107,22 @@ func allocate(hero,cam: Camera3D):
 func step(hero,cam: Camera3D,axis: Vector2,jump: bool,dt: float) -> int:
 	var start := Time.get_ticks_usec()
 	hero.drive(axis,jump,dt)
+	if interactions:
+		hero.force_update_transform()
 	if accelerated and not actors.is_empty():
 		deck.refresh(hero)
 	if tick%PERIOD==0:
 		allocate(hero,cam)
+	if interactions:
+		neighbors.begin([hero]+actors)
 	for b in actors:
 		var sign_x := 1.0 if ((tick+17*b.slot)%240)<120 else -1.0
-		b.drive(Vector2(sign_x*(0.4 if b.slot%3 else 1.0),0),false,dt)
+		var command: float = sign_x*(0.4 if b.slot%3 else 1.0)
+		if interactions:
+			command = neighbors.limit(b,command,dt)
+		b.drive(Vector2(command,0),false,dt)
+		if interactions and b.global_position.distance_squared_to(hero.global_position)<4.0:
+			b.force_update_transform()
 	var us := Time.get_ticks_usec()-start
 	average = float(us) if tick==0 else lerpf(average,us,0.08)
 	tick += 1

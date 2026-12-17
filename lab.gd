@@ -5,6 +5,7 @@ const START := Vector3(-4.8, 0.002, 0)
 const COUNTS := [1,10,25,50,100,250]
 var group_index := 2
 var population
+var ferry
 var camera := Camera3D.new()
 var close_view := false
 const Contact := preload("res://motion/contact.gd")
@@ -48,7 +49,10 @@ func _ready() -> void:
 
 
 func restart():
-	walker.reset(START if not population else population.START)
+	if ferry:
+		ferry.reset()
+	else:
+		walker.reset(START if not population else population.START)
 	if probe:
 		probe = Contact.new(walker)
 
@@ -93,7 +97,14 @@ func _physics_process(delta: float) -> void:
 		axis *= 0.4
 	var jump := Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(0, JOY_BUTTON_A)
 	walker.skin.face_right = Input.is_physical_key_pressed(KEY_F)
-	if population:
+	if ferry:
+		ferry.step(axis,jump and not jumping,delta)
+		if not close_view:
+			var focus: Vector3 = ferry.ORIGIN+Vector3.UP*0.65
+			camera.position = focus+Vector3(0,7,11)
+			camera.look_at(focus)
+			camera.size = 10.5
+	elif population:
 		population.step(walker,camera,axis,jump and not jumping,delta)
 		if not close_view:
 			camera.position = walker.position + Vector3(0,13,11)
@@ -117,7 +128,7 @@ func _physics_process(delta: float) -> void:
 		camera.position = target + Vector3(2, 2, 6)
 		camera.look_at(target)
 		camera.size = 4.5
-	status.text = "FIELDLAB   /   10      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
+	status.text = "FIELDLAB   /   11      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
 		steps.size(), walker.skin.state.capitalize(), "ON" if walker.guard_edges else "OFF", walker.position.y]
 	var solver = walker.skin.stance
 	var active: bool = walker.skin.assisted and solver.predictive
@@ -130,12 +141,19 @@ func _physics_process(delta: float) -> void:
 	status.text += "K Legs %s   P Drift   J Jog %s   " % ["on" if walker.skin.assisted else "off","trial" if walker.skin.trial_jog else "original"]
 	status.text += "WASD Move   F Face   Shift Walk   Space Jump   V View   G Guard   ←→ Steps   C Clear   R Reset   Home Start"
 	status.text += "\nM Mode   %s     ·     B Pose scores %s" % [solver.MODES[solver.policy], "on" if show_options else "off"]
-	status.text += "     ·     F9 Population"
+	status.text += "     ·     F8 Platform     ·     F9 Population"
+	if ferry:
+		var r = walker.ride
+		status.text += "\nL %s     ·     %s     ·     Deck X %+.2f   Y %+.2f m/s     ·     Air carry %+.2f m/s" % [
+			ferry.MODES[ferry.mode],"Riding" if r.aboard else "Detached",r.surface_velocity.x,r.surface_velocity.y,r.inherited.x]
+		status.text += "    O Recovery %s" % ("on" if walker.skin.stance.recovery else "off")
 	if population:
 		status.text += "\nT %s   N %d   U %s   [ ] %.1f ms   Avg %.2f ms   L0–5 %s" % [
 			["Sweeps","Shared","Shared + smooth"][population.variant],COUNTS[group_index],"Auto" if population.adaptive else "All",population.budget/1000,
 			population.average/1000,str(population.mix)]
-	readout.position.y = 120 if population else 100
+	if population:
+		status.text += "   I Contacts %s" % ("on" if population.interactions else "off")
+	readout.position.y = 120 if population or ferry else 100
 	overlay.position.y = readout.position.y + (75 if show_options else 0)
 	if show_options:
 		display_scores(solver,active)
@@ -161,7 +179,38 @@ func display_scores(solver,active: bool):
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_pressed() and not event.is_echo():
 		match event.keycode:
+			KEY_F8:
+				if population:
+					population.close()
+					population = null
+				close_view = false
+				if ferry:
+					ferry.close()
+					ferry = null
+					camera.position = Vector3(0,13,11)
+					camera.look_at(Vector3.UP)
+					camera.size = 12.5
+				else:
+					ferry = preload("res://motion/ferry.gd").new()
+					ferry.setup(self)
+				restart()
+			KEY_O:
+				if ferry:
+					walker.skin.stance.recovery = not walker.skin.stance.recovery
+					restart()
+			KEY_L:
+				if ferry:
+					ferry.mode = (ferry.mode+1)%ferry.MODES.size()
+					restart()
+			KEY_I:
+				if population:
+					population.interactions = not population.interactions
+					population.setup(self,COUNTS[group_index])
+					restart()
 			KEY_F9:
+				if ferry:
+					ferry.close()
+					ferry = null
 				close_view = false
 				camera.size = 12.5
 				if population:
@@ -169,6 +218,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 					population = null
 				else:
 					population = preload("res://motion/population.gd").new()
+					population.interactions = true
 					population.setup(self,COUNTS[group_index])
 				restart()
 				camera.position = walker.position+Vector3(0,13,11) if population else Vector3(0,13,11)

@@ -43,6 +43,8 @@ func reset_pose() -> void:
 
 
 func update_pose(displacement: Vector3, supported: bool, vertical_speed: float, delta: float) -> void:
+	if stance.recovery and assisted and supported and state in ["walk","jog"] and Vector2(displacement.x,displacement.z).length()<=0.04*delta:
+		stance.begin_stop()
 	stance.restore()
 	var planar := Vector2(displacement.x, displacement.z)
 	var speed := planar.length() / delta
