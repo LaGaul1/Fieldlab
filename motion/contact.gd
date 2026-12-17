@@ -44,6 +44,13 @@ func sample(delta: float, grounded: bool):
 		if hit.is_empty():
 			missed += 1
 		deepest = maxf(deepest,-gap)
+		var surface := 0
+		if not hit.is_empty() and hit.collider.has_meta("carrier"):
+			surface = hit.collider.get_instance_id()
+			point = hit.collider.to_local(point)
+		if m.get("surface",0)!=surface:
+			update_marker(key,Vector2.ZERO,INF,false)
+		m.surface = surface
 		update_marker(key,Vector2(point.x,point.z),gap,grounded)
 		hit_any = hit_any or m.down
 	samples += 1

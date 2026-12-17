@@ -15,6 +15,7 @@ var pending := 0.0
 var samples := 0
 const PERIOD := [1,1,2,4,12,0]
 var deck
+var ride
 var interpolate := false
 var grounded := false
 var guard_edges := false
@@ -35,6 +36,7 @@ func _ready() -> void:
 
 func reset(at: Vector3) -> void:
 	global_position = at
+	if ride: ride.reset()
 	velocity = Vector3.ZERO
 	grounded = false
 	skin.position.y = 0.0
@@ -49,6 +51,8 @@ func reset(at: Vector3) -> void:
 # Input is world X/Z. Magnitude below one preserves analog speed.
 func drive(input: Vector2, jump: bool, delta: float) -> void:
 	var wish := input.limit_length() * SPEED
+	if ride:
+		wish += Vector2(ride.inherited.x,ride.inherited.z)
 	velocity.x = wish.x
 	velocity.z = wish.y
 	if deck and grounded and not jump and velocity.y==0 and deck.clear_path(global_position,velocity*delta):
@@ -76,6 +80,8 @@ func drive(input: Vector2, jump: bool, delta: float) -> void:
 		move_and_slide()
 		grounded = is_on_floor()
 	skin.position.y = move_toward(skin.position.y, 0.0, 3.5 * delta)
+	if ride:
+		ride.after(self,delta)
 	animate_step(global_position - start,delta)
 
 

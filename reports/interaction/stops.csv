@@ -1,0 +1,9 @@
+mode,stop,run,start,peak_step_cm,marker_excursion_cm
+2,release,original,180,9.90378,52.52946
+2,passenger,original,356,21.23226,46.64069
+3,release,original,180,9.90378,52.52946
+3,passenger,original,357,14.43694,50.60425
+2,release,trace,180,7.60529,11.13533
+2,passenger,trace,356,10.96309,0.13924
+3,release,trace,180,7.60548,11.13535
+3,passenger,trace,357,13.60139,0.13915

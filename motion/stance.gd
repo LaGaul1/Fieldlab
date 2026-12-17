@@ -5,6 +5,10 @@ var preview := preload("res://motion/preview.gd").new()
 var predictive := true
 const MODES := ["Single", "Economy", "Full", "Radius", "Direct"]
 var policy := 4
+var recovery := false
+var settling := 0.0
+var first_swing := 0
+var from_feet := PackedVector3Array()
 var radius_reserve := 0.0
 var options := preload("res://motion/options.gd").new()
 var sk: Skeleton3D
@@ -43,6 +47,7 @@ func restore():
 func clear():
 	restore()
 	drop = 0
+	settling = 0.0
 	preview.reset()
 	options.reset()
 	radius_reserve = 0.0
@@ -143,6 +148,24 @@ func plan(leg: Dictionary, clip: String, delta: float, travel: Vector3):
 	leg.reach = hip.distance_to(knee) + knee.distance_to(ankle) - 0.002
 
 
+# On a supported stop, finish the more elevated foot first. Capture
+# relative positions before the clip or the old IK solve is restored.
+func begin_stop():
+	from_feet.clear()
+	for leg in legs:
+		from_feet.append(point(leg.foot)-actor.global_position)
+	first_swing = 0 if from_feet[0].y>from_feet[1].y else 1
+	settling = 0.44
+
+func recover(leg: Dictionary, index: int):
+	var t := 0.44-settling
+	var start := from_feet[index]
+	var goal: Vector3 = leg.target-actor.global_position
+	var distance := (goal-start).slide(Vector3.UP).length()
+	var phase := clampf((t-(0.0 if index==first_swing else 0.20))/0.24,0,1)
+	var arc := sin(phase*PI)*minf(0.085,distance*0.35)
+	leg.target = actor.global_position+start.lerp(goal,smoothstep(0,1,phase))+Vector3.UP*arc
+
 func apply(clip: String, grounded: bool, delta: float, travel: Vector3, player: AnimationPlayer):
 	if not grounded or clip not in ["walk","jog","idle"]:
 		clear()
@@ -160,11 +183,16 @@ func apply(clip: String, grounded: bool, delta: float, travel: Vector3, player: 
 			leg.previous = null
 	last_clip = clip
 	saved[pelvis] = sk.get_bone_pose_position(pelvis)
+	if clip!="idle":
+		settling = 0.0
+	settling = maxf(0,settling-delta)
 	var need := 0.0
 	for leg in legs:
 		for i in [leg.thigh,leg.calf,leg.foot]:
 			saved[i] = sk.get_bone_pose_rotation(i)
 		plan(leg,clip,delta,travel)
+		if settling>0:
+			recover(leg,0 if leg.offset==0.0 else 1)
 		var v := point(leg.thigh) - Vector3(leg.target)
 		var reach: float = leg.reach
 		need = maxf(need,v.y - sqrt(maxf(0,reach*reach - v.x*v.x - v.z*v.z)))
