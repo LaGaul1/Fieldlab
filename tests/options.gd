@@ -15,6 +15,7 @@ var rows := 0
 var out: FileAccess
 var heldout := false
 var ablation := false
+var velocity_only := false
 var confirmation := false
 
 
@@ -30,6 +31,7 @@ func check(ok: bool, message: String):
 
 func run():
 	var args := OS.get_cmdline_user_args()
+	velocity_only = "--velocity" in args
 	heldout = "--heldout" in args
 	ablation = "--ablation" in args
 	confirmation = "--confirm" in args
@@ -42,7 +44,7 @@ func run():
 		push_error("Cannot open " + destination)
 		quit(1)
 		return
-	out.store_line("policy,terrain,gait,phase_id,start_tick,phase,action,score,action_score,radius_m,ankle_accel_rms,ankle_jerk_rms,slip_cm,slip_pairs,near_pct,burial_cm,reach_cm,progress_cm,first_cm,yaw90_tick,first_yaw_pct")
+	out.store_line("policy,terrain,gait,phase_id,start_tick,phase,action,score,action_score,radius_m,ankle_accel_rms,ankle_jerk_rms,slip_cm,slip_pairs,near_pct,burial_cm,reach_cm,progress_cm,first_cm,yaw90_tick,first_yaw_pct,vx_l,vy_l,vz_l,radial_l,vx_r,vy_r,vz_r,radial_r")
 	var lab = preload("res://lab.tscn").instantiate()
 	root.add_child(lab)
 	lab.set_physics_process(false)
@@ -71,7 +73,7 @@ func compare(body, terrain: String, gait: String, phase_id: int):
 	var warmup := 38 + roundi((phase_id+(0.25 if confirmation else (0.5 if heldout else 0.0))) * cycle / (PHASES * DT))
 	var solver = body.skin.stance
 	var controls := []
-	for policy in ([0,1,2,3,4,5] if ablation else [0,1,2,4,5]):
+	for policy in ([0] if velocity_only else ([0,1,2,3,4,5] if ablation else [0,1,2,4,5])):
 		# 3 isolates the fixed visual turn without search. 4 isolates economy pose search. 5 uses radius only.
 		body.skin.turn_override = 31.4 if policy == 3 else -1.0
 		var prefix := PackedVector3Array()
@@ -110,6 +112,7 @@ func compare(body, terrain: String, gait: String, phase_id: int):
 			var radius: float = solver.options.radius
 			var input: Vector2 = INPUTS[action] * strength
 			var path := PackedVector3Array()
+			var features: Array = body.tracker.features()
 			var result := measure(body,ankles,origin,input,action == 5,path)
 			if policy == 0:
 				controls.append(path)
@@ -118,6 +121,7 @@ func compare(body, terrain: String, gait: String, phase_id: int):
 					check(path[i].distance_to(controls[action][i]) < 0.00001,"Physical path differs across policies")
 			var row := [policy,terrain,gait,phase_id,warmup,phase,ACTIONS[action],scores[-1],scores[action],radius]
 			row.append_array(result)
+			row.append_array(features)
 			out.store_csv_line(PackedStringArray(row))
 			rows += 1
 

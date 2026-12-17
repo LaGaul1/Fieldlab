@@ -1,4 +1,14 @@
-# Fieldlab 08 · How many moves does a pose keep open?
+# Fieldlab 09 · Adaptive crowd animation
+
+Open project.godot in Godot 4.8 and press F5. **F9** opens the population
+lab, **N** cycles the count, **U** toggles adaptive detail, and **[ / ]**
+change the time target. **B** displays ankle velocities during walking or
+jogging. F9 returns to the original course.
+
+See [measurements and controls](reports/POPULATION.md) for the scaling
+curves, limitations and velocity results.
+
+## Fieldlab 08 · How many moves does a pose keep open?
 
 Hold **Shift + D** to walk, then reverse with **A**, turn with **W** or
 jump with **Space**. Toggle **B** for the six live forecasts and **V** to
