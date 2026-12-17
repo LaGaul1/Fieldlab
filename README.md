@@ -1,4 +1,49 @@
-# Fieldlab 13 · Whole-body recovery
+# Fieldlab 14 · Breakwater
+
+**Play** the single-file browser build on desktop with WebGL. A new coastal test
+court brings motion from the Godot project into a 120 Hz keyboard and controller
+prototype. The original 13 lab is still the Godot entry point. Run the browser
+build for the new playable course.
+
+1. Press **1**, then **C**. Hold **W** and use **Z** to slow down. Reverse midway up the stairs.
+2. Press **R** and drag the timeline back. Press **B** for earlier poses, **V** for trails and **T** for quarter speed. **Space** plays or pauses. **R** resumes live control.
+3. In live play **B** switches the animated feet between adaptive placement and the sampled clip comparison. Try the same route both ways.
+4. Press **2**, then **C**. At rest press **F**. After settling press **G**, then **F**. Compare the same 0.95 m/s forward disturbance on two surfaces. Move or jump during a response to interrupt it.
+
+**H** opens all controls. Xbox-style pads use the left stick, right trigger, A,
+right bumper for the side camera, X for the shove, Y for grip and View for
+replay. Use the D-pad to switch lanes. Click the court to capture the pointer
+and press Escape to release it. The mouse wheel controls distance. **U**
+hides the UI. The traces and JSON export are local to your session.
+
+## Two tracks, one test
+
+- [Physics reference](reference/README.md) explores limited grip and contact using an offline solver. [Player tests](reports/BREAKWATER.md) cover the runtime reconstruction, traversal and limitations.
+- [AI environment](demo/AI.md) runs the same course and character without rendering. It accepts JSON lines and returns terrain samples, contact events, progress, joints and recovery state. No model training or account is required.
+
+### Rebuild from this branch
+
+Use Python with NumPy, Node 20+ and Godot 4.8. From the project root, the
+following commands obtain the matching MIT-licensed Three.js distribution,
+sample our existing clips and create an offline HTML file. The archive
+includes the engine and baked samples for headless use.
+
+    npm install --prefix ../field-deps three@0.160.0
+    cp ../field-deps/node_modules/three/build/three.min.js ./three.min.js
+    python demo/build.py three.min.js clips.json ../Fieldlab-Breakwater-14.html
+    node tests/motor14.cjs
+    node tests/pad14.cjs
+    node demo/env.cjs --check
+    python reference/bake.py ../traces
+    python reference/verify.py
+    node tests/decode14.cjs ../traces/grid_states.csv
+
+Regenerate the HTML after changing the response table. The browser rig is an
+original articulated mannequin. Arm, shoulder and idle motion draw on the
+existing CC0 Quaternius material in motion/actor.scn. The detailed KayKit
+and Quaternius notices remain under motion/. See demo/three-LICENSE.
+
+## Fieldlab 13 · Whole-body recovery
 
 Open project.godot with Godot 4.8, run with F5 and press **F6**.
 Use **L** for the push, **O** for available responses and **Home** to replay.

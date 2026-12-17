@@ -1,0 +1,42 @@
+{
+  "grid_cases": 81,
+  "candidate_count": 27,
+  "grid_settled": 59,
+  "mode_match_240_480": 81,
+  "exact_choice_match_240_480": 81,
+  "matching_settled_240_480_x_mm": {
+    "rms": 0.106,
+    "p95": 0.122,
+    "max": 1.305
+  },
+  "grid_settled_linear_decode_x_mm": {
+    "rms": 0.168,
+    "p95": 0.398,
+    "max": 0.969
+  },
+  "holdout_cases": 130,
+  "nearest_mode_match": 124,
+  "truth_rows_prediction_columns": {
+    "hold": {
+      "hold": 30,
+      "step": 0,
+      "limit": 0
+    },
+    "step": {
+      "hold": 5,
+      "step": 63,
+      "limit": 1
+    },
+    "limit": {
+      "hold": 0,
+      "step": 0,
+      "limit": 31
+    }
+  },
+  "nearest_both_settled_x_mm": {
+    "rms": 22.886,
+    "p95": 53.092,
+    "max": 117.46
+  },
+  "json_bytes": 48330
+}

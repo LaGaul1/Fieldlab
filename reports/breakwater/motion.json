@@ -1,0 +1,515 @@
+{
+  "maximaMetresAndTick": {
+    "run": {
+      "hip": [
+        0.0451,
+        28
+      ],
+      "ankle": [
+        0.0557,
+        46
+      ],
+      "knee": [
+        0.0605,
+        9
+      ],
+      "wrist": [
+        0.0599,
+        28
+      ],
+      "shinLengthError": [
+        0,
+        90
+      ],
+      "anklePenetration": [
+        0,
+        1
+      ]
+    },
+    "sprint": {
+      "hip": [
+        0.0512,
+        20
+      ],
+      "ankle": [
+        0.0873,
+        36
+      ],
+      "knee": [
+        0.0948,
+        25
+      ],
+      "wrist": [
+        0.0788,
+        474
+      ],
+      "shinLengthError": [
+        0,
+        493
+      ],
+      "anklePenetration": [
+        0,
+        1
+      ]
+    },
+    "stairs": {
+      "hip": [
+        0.0467,
+        738
+      ],
+      "ankle": [
+        0.08,
+        186
+      ],
+      "knee": [
+        0.0928,
+        848
+      ],
+      "wrist": [
+        0.0599,
+        28
+      ],
+      "shinLengthError": [
+        0,
+        846
+      ],
+      "anklePenetration": [
+        0,
+        1
+      ]
+    },
+    "fastStairs": {
+      "hip": [
+        0.0685,
+        143
+      ],
+      "ankle": [
+        0.1,
+        114
+      ],
+      "knee": [
+        0.1545,
+        117
+      ],
+      "wrist": [
+        0.0901,
+        439
+      ],
+      "shinLengthError": [
+        0,
+        69
+      ],
+      "anklePenetration": [
+        0,
+        1
+      ]
+    },
+    "leftJump": {
+      "hip": [
+        0.0782,
+        501
+      ],
+      "ankle": [
+        0.1,
+        506
+      ],
+      "knee": [
+        0.1161,
+        507
+      ],
+      "wrist": [
+        0.086,
+        502
+      ],
+      "shinLengthError": [
+        0,
+        90
+      ],
+      "anklePenetration": [
+        0,
+        1
+      ]
+    },
+    "leftDrop": {
+      "hip": [
+        0.0653,
+        510
+      ],
+      "ankle": [
+        0.1,
+        511
+      ],
+      "knee": [
+        0.1566,
+        446
+      ],
+      "wrist": [
+        0.0814,
+        513
+      ],
+      "shinLengthError": [
+        0,
+        90
+      ],
+      "anklePenetration": [
+        0,
+        1
+      ]
+    },
+    "stairReversal": {
+      "hip": [
+        0.0616,
+        270
+      ],
+      "ankle": [
+        0.1,
+        453
+      ],
+      "knee": [
+        0.1035,
+        261
+      ],
+      "wrist": [
+        0.0918,
+        270
+      ],
+      "shinLengthError": [
+        0,
+        360
+      ],
+      "anklePenetration": [
+        0,
+        1
+      ]
+    },
+    "ramp": {
+      "hip": [
+        0.0452,
+        645
+      ],
+      "ankle": [
+        0.0557,
+        46
+      ],
+      "knee": [
+        0.079,
+        785
+      ],
+      "wrist": [
+        0.0599,
+        28
+      ],
+      "shinLengthError": [
+        0,
+        90
+      ],
+      "anklePenetration": [
+        0,
+        1
+      ]
+    },
+    "turn": {
+      "hip": [
+        0.0512,
+        20
+      ],
+      "ankle": [
+        0.0896,
+        223
+      ],
+      "knee": [
+        0.0974,
+        183
+      ],
+      "wrist": [
+        0.1107,
+        204
+      ],
+      "shinLengthError": [
+        0,
+        326
+      ],
+      "anklePenetration": [
+        0,
+        1
+      ]
+    },
+    "jump": {
+      "hip": [
+        0.0655,
+        257
+      ],
+      "ankle": [
+        0.1,
+        262
+      ],
+      "knee": [
+        0.144,
+        257
+      ],
+      "wrist": [
+        0.0892,
+        259
+      ],
+      "shinLengthError": [
+        0,
+        72
+      ],
+      "anklePenetration": [
+        0,
+        1
+      ]
+    },
+    "stop": {
+      "hip": [
+        0.0451,
+        28
+      ],
+      "ankle": [
+        0.1,
+        174
+      ],
+      "knee": [
+        0.1333,
+        174
+      ],
+      "wrist": [
+        0.0599,
+        28
+      ],
+      "shinLengthError": [
+        0,
+        90
+      ],
+      "anklePenetration": [
+        0,
+        1
+      ]
+    },
+    "pivot": {
+      "hip": [
+        0.0451,
+        28
+      ],
+      "ankle": [
+        0.0682,
+        348
+      ],
+      "knee": [
+        0.0656,
+        352
+      ],
+      "wrist": [
+        0.0748,
+        183
+      ],
+      "shinLengthError": [
+        0,
+        90
+      ],
+      "anklePenetration": [
+        0,
+        1
+      ]
+    }
+  },
+  "flat": {
+    "walk": {
+      "adapted": {
+        "speed": 1.35,
+        "ankleSamples": 606,
+        "coverage": 0.6024,
+        "meanNearGroundSpeed": 0.1212,
+        "plantFrames": 505,
+        "plantTravelMetres": 0
+      },
+      "baseline": {
+        "speed": 1.35,
+        "ankleSamples": 391,
+        "coverage": 0.3887,
+        "meanNearGroundSpeed": 0.3614,
+        "plantFrames": 391,
+        "plantTravelMetres": 1.1775
+      }
+    },
+    "run": {
+      "adapted": {
+        "speed": 2.85,
+        "ankleSamples": 338,
+        "coverage": 0.336,
+        "meanNearGroundSpeed": 0.0923,
+        "plantFrames": 287,
+        "plantTravelMetres": 0
+      },
+      "baseline": {
+        "speed": 2.85,
+        "ankleSamples": 45,
+        "coverage": 0.0447,
+        "meanNearGroundSpeed": 3.5557,
+        "plantFrames": 45,
+        "plantTravelMetres": 1.3334
+      }
+    },
+    "sprint": {
+      "adapted": {
+        "speed": 5.2,
+        "ankleSamples": 284,
+        "coverage": 0.2823,
+        "meanNearGroundSpeed": 0.2073,
+        "plantFrames": 236,
+        "plantTravelMetres": 0
+      },
+      "baseline": {
+        "speed": 5.2,
+        "ankleSamples": 42,
+        "coverage": 0.0417,
+        "meanNearGroundSpeed": 3.1814,
+        "plantFrames": 42,
+        "plantTravelMetres": 1.1135
+      }
+    }
+  },
+  "traversals": {
+    "stairs": {
+      "maxY": 1.2,
+      "z": -12.1097
+    },
+    "fastStairs": {
+      "maxY": 1.2,
+      "z": -11.8656
+    },
+    "ramp": {
+      "maxY": 1.2,
+      "z": -12.1097
+    }
+  },
+  "pushes": [
+    {
+      "grip": 0.75,
+      "kick": 0.25,
+      "ok": true,
+      "step": 0,
+      "maxAnkleTick": [
+        0.0024,
+        193
+      ],
+      "maxHipTick": [
+        0.0026,
+        9
+      ]
+    },
+    {
+      "grip": 0.75,
+      "kick": 0.65,
+      "ok": true,
+      "step": 0.23,
+      "maxAnkleTick": [
+        0.0241,
+        21
+      ],
+      "maxHipTick": [
+        0.0065,
+        11
+      ]
+    },
+    {
+      "grip": 0.75,
+      "kick": 0.95,
+      "ok": true,
+      "step": 0.47,
+      "maxAnkleTick": [
+        0.0308,
+        18
+      ],
+      "maxHipTick": [
+        0.01,
+        97
+      ]
+    },
+    {
+      "grip": 0.75,
+      "kick": 1.25,
+      "ok": false,
+      "step": 0,
+      "maxAnkleTick": [
+        0.0477,
+        52
+      ],
+      "maxHipTick": [
+        0.0211,
+        59
+      ]
+    },
+    {
+      "grip": 0.25,
+      "kick": 0.25,
+      "ok": true,
+      "step": 0,
+      "maxAnkleTick": [
+        0.0024,
+        193
+      ],
+      "maxHipTick": [
+        0.0026,
+        9
+      ]
+    },
+    {
+      "grip": 0.25,
+      "kick": 0.65,
+      "ok": true,
+      "step": 0.23,
+      "maxAnkleTick": [
+        0.0241,
+        21
+      ],
+      "maxHipTick": [
+        0.0065,
+        11
+      ]
+    },
+    {
+      "grip": 0.25,
+      "kick": 0.95,
+      "ok": false,
+      "step": 0,
+      "maxAnkleTick": [
+        0.0205,
+        36
+      ],
+      "maxHipTick": [
+        0.0121,
+        41
+      ]
+    },
+    {
+      "grip": 0.25,
+      "kick": 1.25,
+      "ok": false,
+      "step": 0,
+      "maxAnkleTick": [
+        0.021,
+        30
+      ],
+      "maxHipTick": [
+        0.0124,
+        29
+      ]
+    }
+  ],
+  "firstTickOverrides": 120,
+  "soleChecks": {
+    "walk": {
+      "samples": 9066,
+      "below": 0
+    },
+    "run": {
+      "samples": 4296,
+      "below": 0
+    },
+    "sprint": {
+      "samples": 2352,
+      "below": 0
+    }
+  }
+}
