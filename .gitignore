@@ -4,3 +4,8 @@ export_credentials.cfg
 .env
 .env.*
 *.keystore
+
+# Locally generated Breakwater inputs
+/three.min.js
+/clips.json
+__pycache__/
