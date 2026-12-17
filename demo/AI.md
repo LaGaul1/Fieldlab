@@ -42,4 +42,4 @@ The navigation tests use the real-time gameplay controller. Gravity, steering, g
 
 ## Smoke test
 
-The --check flag runs paired deterministic rollouts of the three straight routes and compares their full observations. It also checks firm and low grip, a one-tick jump override and rejection of an invalid action interval without advancing time. In this build, all three routes reach the goal at tick 997. Both raised lanes reach 1.20 m and return to zero. This checks traversal under the current speed rules, without estimating the difficulty of autonomous route selection.
+The --check flag runs paired deterministic rollouts of the three straight routes and compares their full observations. It also checks firm and low grip, a one-tick jump override and rejection of an invalid action interval without advancing time. The central route now sprints and jumps over two hurdles. Both raised lanes reach 1.20 m and return to zero. This checks traversal under the current speed rules, without estimating the difficulty of autonomous route selection.

@@ -9,5 +9,5 @@ assert hashlib.sha256(three.read_bytes()).hexdigest()=='170c6789f43217c96b3170f4
 subprocess.run(['godot','--headless','--script','demo/bake.gd','--',str(clips)],cwd=D.parent,check=True,timeout=30)
 src=['/*'+(D/'three-LICENSE').read_text()+'*/\n'+three.read_text(),
      'const CLIPS='+clips.read_text()+',TABLE='+(D.parent/'reference/response.json').read_text()]
-src.extend((D/f'{s}.js').read_text() for s in ['arena','rig','motor','main'])
+src.extend((D/f'{s}.js').read_text() for s in ['arena','rig','motor','circuit','main'])
 output.write_text((D/'shell.html').read_text().replace('<!-- SCRIPTS -->','\n'.join('<script>\n'+s+'\n</script>' for s in src)))

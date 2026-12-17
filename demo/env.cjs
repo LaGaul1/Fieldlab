@@ -9,7 +9,8 @@ const TABLE=JSON.parse(read('../reference/response.json'))
 const Runner=vm.runInNewContext(read('motor.js')+'\nRunnerMotor',{THREE,CLIPS,TABLE})
 const terrain=read('arena.js').match(/function height\(x,z\) ?\{[\s\S]*?\n  \}/)
 assert(terrain,'Cannot find the field height function')
-const height=vm.runInNewContext('const {abs,min,max}=Math;('+terrain[0]+')')
+const originalHeight=vm.runInNewContext('const {abs,min,max}=Math;('+terrain[0]+')')
+const height=vm.runInNewContext(read("motor.js")+"\nfield",{THREE,CLIPS,TABLE})(originalHeight)
 const startX={stairs:-6,flat:0,ramp:6}
 const hz=120
 const round=x=>Math.round(x*1e6)/1e6
@@ -91,10 +92,11 @@ function checkRoutes(){
     const a=env(reset);assert.deepEqual(a,other(reset))
     let final=a
     for(let i=0;i<130&&!final.reached;i++){
-      const step={op:'step',ticks:10,action:{z:-1}}
+      const z=final.root[2],jump=lane==='flat'&&final.grounded&&((z< -2.35&&z> -4)||(z< -6.65&&z> -8.2))
+      const step={op:'step',ticks:10,action:{z:-1,jump,sprint:lane==='flat'}}
       final=env(step);assert.deepEqual(final,other(step))
     }
-    assert(final.reached&&final.peakFloor===(lane==='flat'?0:1.2))
+    assert(final.reached&&final.peakFloor===(lane==='flat'?.61:1.2))
     assert.equal(final.floor,0)
     summaries.push({lane,tick:final.firstArrival,peakFloor:final.peakFloor,z:final.root[2]})
   }
