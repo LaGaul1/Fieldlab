@@ -6,6 +6,14 @@ const MARGIN := 0.001
 const GRAVITY := 18.0
 const JUMP_SPEED := 5.6
 const FLOOR_Y := 0.707107 # 45 degrees
+var tracker = preload("res://motion/velocity.gd").new()
+var detail := 0
+var last_detail := -1
+var slot := 0
+var clock := 0
+var pending := 0.0
+var samples := 0
+const PERIOD := [1,1,2,4,12,0]
 var grounded := false
 var guard_edges := false
 var skin := preload("res://motion/driver.gd").new()
@@ -29,6 +37,11 @@ func reset(at: Vector3) -> void:
 	grounded = false
 	skin.position.y = 0.0
 	skin.reset_pose()
+	tracker.reset()
+	clock = 0
+	pending = 0
+	last_detail = -1
+	samples = 0
 
 
 # Input is world X/Z. Magnitude below one preserves analog speed.
@@ -55,7 +68,33 @@ func drive(input: Vector2, jump: bool, delta: float) -> void:
 		move_and_slide()
 		grounded = is_on_floor()
 	skin.position.y = move_toward(skin.position.y, 0.0, 3.5 * delta)
-	skin.update_pose(global_position - start, grounded, velocity.y, delta)
+	animate_step(global_position - start,delta)
+
+
+func animate_step(displacement: Vector3, dt: float):
+	clock += 1
+	var changed := last_detail != detail
+	if changed:
+		if slot > 0:
+			skin.stance.clear()
+			skin.assisted = detail <= 2
+			skin.stance.predictive = detail <= 1
+			skin.visible = detail < 5
+		tracker.reset()
+		pending = 0
+		last_detail = detail
+	if detail == 5:
+		return
+	pending += dt
+	if not changed and (clock+slot)%PERIOD[detail] != 0:
+		return
+	# Root motion always ran this tick. Use its latest velocity, not an
+	# average that could cancel a reversal between animation samples.
+	skin.update_pose(displacement*(pending/dt),grounded,velocity.y,pending)
+	if detail == 0:
+		tracker.observe(skin.stance,pending)
+	pending = 0.0
+	samples += 1
 
 
 # Sweep the full footprint. Reduce lift under ceilings, slide tangentially

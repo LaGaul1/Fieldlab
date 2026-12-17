@@ -2,6 +2,9 @@ extends Node3D
 
 const MAX_STEPS := 8
 const START := Vector3(-4.8, 0.002, 0)
+const COUNTS := [1,10,25,50,100,250]
+var group_index := 2
+var population
 var camera := Camera3D.new()
 var close_view := false
 const Contact := preload("res://motion/contact.gd")
@@ -45,7 +48,7 @@ func _ready() -> void:
 
 
 func restart():
-	walker.reset(START)
+	walker.reset(START if not population else population.START)
 	if probe:
 		probe = Contact.new(walker)
 
@@ -90,7 +93,13 @@ func _physics_process(delta: float) -> void:
 		axis *= 0.4
 	var jump := Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(0, JOY_BUTTON_A)
 	walker.skin.face_right = Input.is_physical_key_pressed(KEY_F)
-	walker.drive(axis, jump and not jumping, delta)
+	if population:
+		population.step(walker,camera,axis,jump and not jumping,delta)
+		if not close_view:
+			camera.position = walker.position + Vector3(0,13,11)
+			camera.look_at(walker.position + Vector3.UP)
+	else:
+		walker.drive(axis, jump and not jumping, delta)
 	jumping = jump
 	if walker.position.y < -4:
 		restart()
@@ -108,7 +117,7 @@ func _physics_process(delta: float) -> void:
 		camera.position = target + Vector3(2, 2, 6)
 		camera.look_at(target)
 		camera.size = 4.5
-	status.text = "FIELDLAB   /   08      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
+	status.text = "FIELDLAB   /   09      %d stairs     ·     %s     ·     Edge guard %s     ·     Height %.2f m\n" % [
 		steps.size(), walker.skin.state.capitalize(), "ON" if walker.guard_edges else "OFF", walker.position.y]
 	var solver = walker.skin.stance
 	var active: bool = walker.skin.assisted and solver.predictive
@@ -121,7 +130,12 @@ func _physics_process(delta: float) -> void:
 	status.text += "K Legs %s   P Drift   J Jog %s   " % ["on" if walker.skin.assisted else "off","trial" if walker.skin.trial_jog else "original"]
 	status.text += "WASD Move   F Face   Shift Walk   Space Jump   V View   G Guard   ←→ Steps   C Clear   R Reset   Home Start"
 	status.text += "\nM Mode   %s     ·     B Pose scores %s" % [solver.MODES[solver.policy], "on" if show_options else "off"]
-	overlay.position.y = 156 if show_options else 100
+	status.text += "     ·     F9 Population"
+	if population:
+		status.text += "   N %d   U %s   [ ] %.1f ms   Avg %.2f ms   L0–5 %s" % [
+			COUNTS[group_index],"Auto" if population.adaptive else "All",population.budget/1000,
+			population.average/1000,str(population.mix)]
+	overlay.position.y = 175 if show_options else 100
 	if show_options:
 		display_scores(solver,active)
 
@@ -138,11 +152,39 @@ func display_scores(solver,active: bool):
 		parts.append("%s %.1f" % [opt.NAMES[i],opt.scores[i]])
 	readout.text = "Potential %.1f / 100     ·     Ankle radius %.1f cm     ·     Lookahead %.0f ms\n%s" % [
 		opt.score,100*opt.radius,1000*opt.LOOK,"     ".join(parts)]
+	if walker.tracker.ready:
+		var v = walker.tracker.velocity
+		readout.text += "\nAnkle speed relative to root    L %.2f    R %.2f m/s" % [v[3].length(),v[7].length()]
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_pressed() and not event.is_echo():
 		match event.keycode:
+			KEY_F9:
+				close_view = false
+				camera.size = 12.5
+				if population:
+					population.close()
+					population = null
+				else:
+					population = preload("res://motion/population.gd").new()
+					population.setup(self,COUNTS[group_index])
+				restart()
+				camera.position = walker.position+Vector3(0,13,11) if population else Vector3(0,13,11)
+				camera.look_at((walker.position if population else Vector3.ZERO)+Vector3.UP)
+			KEY_N:
+				if population:
+					group_index = (group_index+1)%COUNTS.size()
+					population.setup(self,COUNTS[group_index])
+					restart()
+			KEY_U:
+				if population:
+					population.adaptive = not population.adaptive
+					population.allocate(walker,camera)
+			KEY_BRACKETLEFT, KEY_BRACKETRIGHT:
+				if population:
+					population.budget = clampf(population.budget+(500 if event.keycode==KEY_BRACKETRIGHT else -500),500,10000)
+					population.allowance = population.budget-200
 			KEY_M:
 				var solver = walker.skin.stance
 				walker.skin.change_mode((solver.policy+1)%solver.MODES.size())

@@ -1,0 +1,13 @@
+terrain,gait,set,model,mae,rank
+flat,jog,heldout,radius,6.77347,0.84615
+flat,jog,confirm,radius,6.88814,0.87413
+flat,jog,heldout,motion,5.85517,0.86014
+flat,jog,confirm,motion,6.05370,0.90909
+flat,walk,heldout,radius,3.42649,0.69231
+flat,walk,confirm,radius,3.23512,0.62937
+flat,walk,heldout,motion,3.45010,0.69231
+flat,walk,confirm,motion,3.10712,0.62238
+stairs,walk,heldout,radius,2.66374,0.89510
+stairs,walk,confirm,radius,2.96418,0.78322
+stairs,walk,heldout,motion,2.91409,0.87413
+stairs,walk,confirm,motion,2.89360,0.83217
