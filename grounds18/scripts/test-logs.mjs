@@ -1,0 +1,228 @@
+import fs from 'node:fs'
+import vm from 'node:vm'
+import {DatabaseSync} from 'node:sqlite'
+import assert from 'node:assert/strict'
+import api from '../worker/api.js'
+const db=new DatabaseSync(':memory:')
+db.exec(fs.readFileSync('drizzle/0001_playtests.sql','utf8'))
+const DB={prepare:q=>({bind:(...args)=>()=>db.prepare(q).run(...args)}),batch:list=>list.map(f=>f())}
+const loggerFile=['src/logger.js','../src/logger.js','worker/logger.js'].find(p=>fs.existsSync(p))
+const code=fs.readFileSync(loggerFile,'utf8')+';flight'
+let online=false, packets=[], requests=0, status={}, errors=[]
+const storage={getItem(k){return this[k]},removeItem(k){delete this[k]},setItem(k,v){this[k]=v}}
+const call=(body,headers={})=>api.fetch(new Request('https://test.local/api/playtest',{method:'POST',body,headers:{'content-type':'application/json',...headers}}),{DB})
+const config={station:'rocks',params:{tilt:33},seed:53234,runner:{offset:0,route:'Cross'},mode:'auto',adapt:true}
+const v={x:0,y:1,z:0},limb={hip:v,knee:v,ankle:v,toe:v,shoulder:v,elbow:v,wrist:v}
+const contact={id:3,mu:.85,load:1,slip:.35,point:v,normal:v,target:v}
+const s={device:'controller',fps:60,speed:2.85,state:'Run',feet:[true,false],root:v,contacts:[contact,contact],
+  pose:{L:limb,R:limb,hip:v,chest:v,head:v,forward:v},grounded:true,adapt:true}
+function game(protocol='https:'){
+  const hooks={}
+  const ctx={location:{protocol},crypto,localStorage:storage,addEventListener:(k,f)=>hooks[k]=f,
+    document:{addEventListener(){},getElementById(){return status}},setInterval(){},
+    fetch:async (url,opts)=>{
+      requests++
+      if(!online)throw Error()
+      packets.push(opts.body)
+      const result=await call(opts.body).catch(e=>{errors.push(e);throw e})
+      if(!result.ok)errors.push(result.status)
+      return result
+    }}
+  const logger=vm.runInNewContext(code,ctx)
+  logger.reset(config)
+  const drive=(lo,hi)=>{for(let tick=lo;tick<=hi;tick++)logger.record({...s,tick},{x:Math.sin(tick),z:Math.cos(tick),jump:false,speed:5.6,ix:0,iz:0})}
+  return {hooks,logger,drive}
+}
+const delay=()=>new Promise(r=>setTimeout(r,50))
+const local=game('file:')
+local.drive(1,130);local.logger.end()
+assert.equal(requests,0);assert.equal(local.logger.enabled,false)
+const a=game()
+a.drive(1,277)
+a.hooks.pagehide()
+await delay()
+assert.equal(Object.keys(storage).filter(k=>k.startsWith('fieldlab18.packet.')).length,3)
+online=true
+const b=game()
+await delay()
+assert.deepEqual(errors,[])
+assert.equal(packets.length,3)
+const one=sql=>db.prepare(sql).get()
+assert.equal(one('select max(tick) n from poses').n,277)
+assert.equal(one('select count(*) n from poses').n,35)
+assert.equal((await call(packets[0])).status,200)
+assert.equal(one('select received from playtests').received,3)
+assert.equal(one('select latest from playtests').latest,3)
+assert.equal(one('select peak_slip_mps n from playtests').n,.35)
+b.drive(1,15)
+assert.equal(b.logger.flag(8),true)
+assert.equal(b.logger.flag(10),true)
+assert.equal(b.logger.toggle(),false)
+b.drive(16,20);b.logger.end()
+await delay()
+assert.equal(packets.length,5)
+assert.equal(one('select max(flags) n from playtests').n,2)
+assert.equal(one('select count(*) n from intervals where ticks=0 and flag_tick=10').n,1)
+assert.equal(b.logger.toggle(),true)
+b.drive(21,23)
+b.logger.reset({...config,station:'rollers'})
+b.drive(1,360)
+b.logger.end()
+await delay()
+assert.deepEqual(errors,[])
+assert.equal(one('select count(*) n from playtests').n,3)
+assert.equal(one("select seconds from playtests where station='rollers'").seconds,3)
+assert.equal(one('select count(*) n from intervals where ticks=3 and last_tick=23').n,1)
+assert.equal(status.textContent,'Saved')
+assert.equal((await call(packets[0],{'sec-fetch-site':'cross-site'})).status,403)
+assert.equal((await call('x'.repeat(52001))).status,413)
+assert.equal((await call('{}')).status,400)
+assert.equal((await call(packets[0].replace('"rocks"','"bogus"'))).status,400)
+console.log('PASS file mode, offline retry, duplicate resend, short packets, flags, opt-out, reset, validation and SQL')
+const all=(sql,...args)=>db.prepare(sql).all(...args)
+function recover(run,seq,field){
+  const row=db.prepare('select * from intervals where run=? and seq=?').get(run,seq)
+  const tail=all('select * from packet_parts where run=? and seq=? and field=? order by part',run,seq,field)
+  assert.equal(row[field==='events'?'event_parts':'control_parts'],tail.length+1)
+  return [row[field],...tail.map(e=>e.data)].flatMap(t=>{assert.ok(t.length<=1750);return JSON.parse(t)})
+}
+const first=JSON.parse(packets[0])
+assert.ok(JSON.stringify(first.controls).length>2044)
+assert.deepEqual(recover(first.run,first.seq,'controls'),first.controls)
+assert.equal(one("select count(*) as n from playtests where build='18'").n,3)
+const course=['rocks','chaos','gust','mud','drop','pendulum'].map(station=>({station,params:{},seed:482}))
+const c=game(),prior=packets.length
+c.logger.reset({...config,course,station:'drop',runner:{...config.runner,route:'Double push',gapMs:220,second:120}})
+for(let tick=1;tick<=390;tick++){
+  const frame={...s,tick,zone:'drop',root:{x:0,y:0,z:-110-tick/100}}
+  if(tick===160){frame.effects={drops:2,lossL:1,lossR:0,dropId:-1120};frame.trigger='Support lost'}
+  if(tick===168)frame.effects={lossR:1,dropId:-1121,drops:1}
+  if(tick===175)frame.effects={restores:2}
+  if(tick===180){frame.zone='pendulum';frame.effects={pendulum:3,hits:1,side:-1,bobSpeed:5.308,strikeHeight:1.75};frame.trigger='Pendulum'}
+  if(tick===207){frame.recoveryEvent='Recovered';frame.recoveryMs=225}
+  c.logger.record(frame,{x:Math.sin(tick),z:Math.cos(tick),speed:4.2})
+  if(tick===164)assert.ok(c.logger.flag())
+}
+c.logger.end()
+assert.ok(c.logger.flag(190))
+await delay()
+assert.deepEqual(errors,[])
+const run=JSON.parse(packets[prior]).run
+assert.equal(db.prepare('select distance_m from playtests where run=?').get(run).distance_m,3.9)
+const rows=all('select * from flag_traces where run=? order by seq,part',run)
+for(const tick of [164,190]){
+  const trace=rows.filter(r=>r.flag_tick===tick)
+  assert.ok(trace.length>0)
+  const path=trace.flatMap(q=>JSON.parse(q.path))
+  const supports=trace.flatMap(q=>JSON.parse(q.feet))
+  const events=trace.flatMap(q=>JSON.parse(q.events))
+  const offsets=all('select tick from poses where run=? and tick between ? and ? order by tick',run,tick-120,tick+120).map(r=>r.tick-tick)
+  assert.deepEqual(path.map(p=>p[0]),offsets)
+  assert.deepEqual(supports.map(p=>p[0]),offsets)
+  assert.deepEqual(supports[0][2],[3,850,1000,350,0])
+  assert.ok(offsets[0]<=-113&&offsets.at(-1)>=113)
+  assert.deepEqual(events.find(e=>e[1]==='pendulum'),[180,'pendulum',3,1,1750,-1,5308])
+  assert.deepEqual(events.find(e=>e[1]==='Recovered'),[207,'Recovered',225])
+  for(const kind of ['lossL','lossR','drops','restores','hit','trigger'])assert.ok(events.some(e=>e[1]===kind))
+}
+assert.ok(rows.every(r=>[r.path,r.feet,r.events].every(v=>v.length<1750)))
+assert.equal((await call(packets[prior+1])).status,200)
+assert.deepEqual(all('select * from flag_traces where run=? order by seq,part',run),rows)
+const large={...config,course,station:'pendulum',runner:{offset:0,route:'Cutback'}}
+for(const section of course)section.params=Object.fromEntries(Array.from({length:30},(_,j)=>['setting'+j,Math.sin(j)]))
+c.logger.reset(large)
+c.logger.record({...s,tick:1,root:{x:0,y:0,z:-140}}, {x:0,z:0,speed:1})
+c.logger.end()
+await delay()
+const pending=JSON.parse(packets.at(-1))
+assert.equal(pending.totals.distance,0)
+const rawConfig=all("select data from packet_parts where run=? and field='config' order by part",pending.run).map(q=>q.data)
+assert.ok(rawConfig.length>=2&&rawConfig.every(t=>t.length<=1750))
+assert.deepEqual(JSON.parse(rawConfig.join('')),large)
+const invalid={...pending,config:{...large,course:[...course,course[0]]}}
+assert.equal((await call(JSON.stringify(invalid))).status,400)
+assert.deepEqual(errors,[])
+console.log('PASS 18 exact analog inputs, six stations, deck loss, pendulum, recovery, live + replay windows and viewer-sized fields')
+// Controller drift can repeatedly cross .05 while stationary. Deliberate
+// braking should still fire once, and every analog sample must survive.
+const k=game(),begin=packets.length
+const knock={enabled:true,threshold:1.15,hold:.85,auto:true}
+k.logger.reset({...config,knock,runner:{...config.runner,speed:2.5,fallAt:3}})
+const expected=[]
+for(let tick=1;tick<=255;tick++){
+  const frame={...s,tick,root:{x:0,y:0,z:8},state:'Idle',speed:0}
+  const cmd={x:0,z:tick%2?.051:.049,speed:2.5,fall:tick===119,rise:tick===181}
+  if(tick>=70&&tick<119){
+    frame.state='Walk';frame.speed=1
+    if(tick<85)cmd.z=-1
+    else if(tick===85)cmd.z=-.13
+    else if(tick===86)cmd.z=-.06
+    else if(tick===87)cmd.z=0
+  }
+  if(tick>=119&&tick<210){
+    frame.state=tick<135?'Falling':tick<181?'Down':'Rising'
+    frame.fall={phase:frame.state,cause:'Manual',power:1.25,time:(tick-119)/120,support:'Right hip'}
+    frame.speed=.35
+    cmd.z=tick%2?1:0
+  }
+  frame.fallEvent=({119:'Knockdown',135:'Down',155:'Hit again',181:'Rising',210:'Get up'})[tick]
+  k.logger.record(frame,cmd)
+  expected.push([tick,cmd.z,+cmd.fall,+cmd.rise])
+}
+k.logger.end()
+assert.ok(k.logger.flag(160))
+await delay()
+assert.deepEqual(errors,[])
+const knockPackets=packets.slice(begin).map(t=>JSON.parse(t))
+const knockRun=knockPackets[0].run
+assert.deepEqual(JSON.parse(db.prepare('select config from playtests where run=?').get(knockRun).config).knock,knock)
+const records=knockPackets.flatMap(p=>recover(knockRun,p.seq,'controls'))
+let inputIndex=0
+for(const [tick,z,fall,rise] of expected){
+  while(records[inputIndex+1]?.[0]<=tick)inputIndex++
+  const cmd=records[inputIndex]
+  assert.deepEqual([cmd[2],cmd[7],cmd[8]],[z,fall,rise])
+}
+const notes=knockPackets.flatMap(p=>recover(knockRun,p.seq,'events'))
+assert.deepEqual(notes.filter(e=>e[1]==='brake').map(e=>e[0]),[87])
+const labels=['Knockdown','Down','Hit again','Rising','Get up']
+const knocks=notes.filter(e=>labels.includes(e[1]))
+assert.deepEqual(knocks.map(e=>e[1]),labels)
+assert.deepEqual(knocks[0],[119,'Knockdown','Falling','Manual',1.25,0,'Right hip'])
+assert.deepEqual(knocks.at(-1),[210,'Get up','Idle','Manual',1.25,750,'Right hip'])
+const review=all('select events from flag_traces where run=? order by part',knockRun).flatMap(r=>JSON.parse(r.events))
+assert.deepEqual(review.filter(e=>labels.includes(e[1])),knocks)
+const invalidKnock={...knockPackets[0],config:{...config,knock:{...knock,threshold:-1}}}
+assert.equal((await call(JSON.stringify(invalidKnock))).status,400)
+const malformed=structuredClone(knockPackets[0])
+malformed.controls[0][7]=2
+assert.equal((await call(JSON.stringify(malformed))).status,400)
+const legacy={...first,controls:first.controls.map(q=>q.slice(0,7))}
+assert.equal((await call(JSON.stringify(legacy))).status,200)
+console.log('PASS knockdown phases, repeated hit, manual commands, drift rejection, retained analog values, old control shape')
+// Exercise the actual 120 Hz solver, the browser packet encoder and the
+// database-backed Worker in a single run. This uses generated inputs only.
+const {Trial,defaultConfig}= (await import('../tests/env.cjs')).default
+const cfg=defaultConfig('pendulum')
+cfg.course=['rocks','chaos','gust','mud','drop','pendulum'].map(station=>{
+ const {seed,params}=defaultConfig(station);return {station,seed,params}
+})
+const sim=new Trial(cfg),actual=game().logger,mark=packets.length
+actual.reset(cfg)
+while(!sim.done){
+ const f=sim.step()
+ actual.record({...f,device:'auto',fps:60},sim.input)
+ if(f.fallEvent==='Down')actual.flag(f.tick)
+}
+actual.end()
+await delay()
+assert.deepEqual(errors,[])
+const runId=JSON.parse(packets[mark]).run
+const log=all('select * from playtests where run=?',runId)[0]
+assert.equal(log.received,log.latest)
+assert.equal(log.flags,1)
+const realEvents=all('select seq from intervals where run=? order by seq',runId).flatMap(q=>recover(runId,q.seq,'events'))
+for(const k of ['Knockdown','Down','Rising','Get up'])assert(realEvents.some(e=>e[1]===k),k)
+assert.equal(realEvents.filter(e=>e[1]==='pendulum').length,sim.stats.swings)
+assert(all('select * from flag_traces where run=?',runId).length>1)
+console.log('PASS actual pendulum crossing, fall, flagged down pose, rise, movement and every packet delivered')

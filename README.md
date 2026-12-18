@@ -1,3 +1,9 @@
+# Fieldlab 18 · Knockdown & Recovery
+
+[Controls and experiments](grounds18/README.md) · [Knockdown checks](grounds18/reports/knockdown.md) · [Restart checks](grounds18/reports/footing.md)
+
+From grounds18 run `python3 build.py` and open Fieldlab-Grounds-18.html. Run the default Pendulums trial to see a knockdown and get-up. The Falls tab lets you disable automatic recovery and change the impact threshold. In manual play use K or LT + X to fall and Space or A to get up.
+
 # Fieldlab 17 · Recovery Grounds
 
 [Run the experiments](grounds17/README.md) · [Recovery times](grounds17/reports/recovery.md) · [Hazard limits](grounds17/reports/limits.md) · [Full course](grounds17/reports/linked.md)

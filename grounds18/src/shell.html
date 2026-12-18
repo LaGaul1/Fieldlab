@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fieldlab 18 · Knockdown &amp; Recovery</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--fg:#f7fafc;--muted:#b3bfcb;--line:#ffffff21;--gold:#ffda43;--dark:#10161e;--panel:rgba(15,22,31,.96);--edge:22px;--top:62px;--pw:306px;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+body{margin:0;background:#111a26;color:var(--fg);font:16px Arial,Helvetica,sans-serif;overflow:hidden;user-select:none}
+button,select,input{font:inherit;color:inherit;outline-offset:3px;outline-color:var(--gold);accent-color:var(--gold);min-width:0}
+button,select{cursor:pointer;border:0;background:transparent;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;font-weight:600;font-size:14px;border-radius:6px}
+button:hover,select:hover{background:#ffffff17}button:active{transform:translateY(1px)}button:disabled{opacity:.44;cursor:default}button.pressed,[aria-pressed=true]{color:var(--gold);background:#ffda4318}
+option{background:#1b2430;color:white}
+svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}h1,h2,p{margin:0}h1{font-size:16px;font-weight:500;letter-spacing:-.2px}
+#view{position:fixed;inset:var(--top) 0 0;display:block;width:100%;height:calc(100% - var(--top));touch-action:none;outline:none;cursor:grab}
+header, .row{display:flex;align-items:center;gap:10px}
+header{height:var(--top);position:relative;background:#0c1119;border-bottom:1px solid #ffffff1f;padding:0 var(--edge);gap:18px}
+.logo{display:flex;gap:9px;align-items:center;font:italic 1000 21px Arial;letter-spacing:-1px}
+.logo svg{width:34px;height:30px;stroke:none;fill:var(--gold)}
+.logo b{color:var(--gold);margin-left:-5px}
+.vr{height:22px;width:1px;background:var(--line)}
+.grow{flex:1}.square{width:34px;height:34px;flex:none}
+header button{height:36px;padding:0 7px}#logs{color:#c9d6df;font:13px var(--mono)}#logs svg{color:#71dcb6;width:17px}
+#helpButton{border:1px solid var(--line);padding:0 13px}
+.float{background:var(--panel);border:1px solid #ffffff24;border-radius:12px;box-shadow:0 6px 22px #0003,0 1px 3px #0003}
+#settings{position:absolute;top:calc(var(--top) + var(--edge));left:var(--edge);width:var(--pw);max-height:calc(100% - var(--top) - var(--edge)*2);display:flex;flex-direction:column}
+#settings.compact{width:239px}
+.compact #tuning,.compact footer,.compact .tabs{display:none}
+.picker{padding:16px 15px 14px 18px;gap:4px}
+.over{font:600 12px var(--mono);letter-spacing:1.4px;color:var(--muted);text-transform:uppercase}
+#choose{flex:1;display:flex;flex-direction:column;align-items:stretch;gap:5px;text-align:left;min-height:50px}
+#choose:hover{background:none;color:var(--gold)}
+#choose .row{justify-content:space-between;gap:4px}
+#stationName{font-size:23px;letter-spacing:-.6px;line-height:1.22}
+#stationNo{color:var(--gold)}
+#collapse{color:#bbc8d3;margin-left:6px}
+#menu{position:absolute;left:8px;top:74px;z-index:5;padding:6px;background:#141d28;width:calc(100% - 16px);max-height:calc(100dvh - var(--top) - 120px);overflow:auto}
+#menu button{width:100%;justify-content:flex-start;padding:12px;gap:12px;font-size:16px}#menu b{font:14px var(--mono);color:var(--muted)}#menu svg:last-child{margin-left:auto}
+.tabs{padding:0 18px;display:flex;gap:20px;border-bottom:1px solid var(--line)}
+.tabs button{padding:11px 0 12px;flex:1;color:var(--muted);border-radius:0;border-bottom:2px solid transparent}
+.tabs .pressed{background:none;color:var(--gold);border-color:var(--gold)}
+.tabs svg{width:17px;height:17px}
+#tuning{padding:16px 18px 8px;overflow:auto;scrollbar-width:thin;scrollbar-color:#495563 transparent}
+.control{display:block;margin-bottom:13px}.row label,.control label,.label{color:#e3e9ef;font-size:14px}
+.val{font:14px var(--mono);color:var(--gold);margin-left:auto}
+input[type=range]{appearance:none;display:block;height:18px;width:100%;margin:4px 0 0;background:transparent;cursor:pointer;--rail:#4a5663}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:6px;background:linear-gradient(to right,var(--gold) var(--n,0%),var(--rail) var(--n,0%))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0007;margin-top:-4.5px}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border:none;border-radius:50%;background:white}
+input[type=range]::-moz-range-track{background:#4a5663;height:4px}
+input[type=range]::-moz-range-progress{background:var(--gold);height:4px}
+input[type=range]:hover::-webkit-slider-thumb{background:var(--gold)}
+input[type=checkbox]{width:18px;height:18px;margin:0}
+#seed,input[type=number],.field{background:#070d1566;border:1px solid #ffffff2b;border-radius:6px;font:14px var(--mono);padding:7px 8px;width:98px;text-align:center}
+.field{width:auto}.seedrow{margin-bottom:6px;border-top:1px solid var(--line);padding-top:10px;gap:7px}
+.seedrow button,#mirror{background:#ffffff0b;border:1px solid var(--line)}
+#mirror{width:100%;height:33px;margin-bottom:10px}
+.seedrow button:hover,#mirror:hover{background:#ffffff23}
+footer{padding:13px 16px 16px;border-top:1px solid var(--line)}
+#run{background:var(--gold);color:#171b1f;height:44px;flex:1;font-size:15px;font-weight:bold}#run:hover{background:#ffe778}
+#restart{width:44px;height:44px;background:#ffffff0d;border:1px solid var(--line)}
+#tools{position:absolute;right:var(--edge);top:calc(var(--top) + var(--edge));gap:8px}
+#tools button,#tools .field{height:41px;border-radius:8px;padding:0 12px;background:var(--panel);border:1px solid #ffffff2f;font:600 14px Arial}
+#tools button:hover{background:#273445}#tools button svg{width:18px}
+.select{position:relative;display:inline-flex;align-items:center;gap:7px;cursor:pointer}
+.select select{appearance:none;padding:0 23px 0 0;height:30px}
+.select>svg:last-child{width:15px;position:absolute;right:0;pointer-events:none}
+#meters{position:absolute;right:var(--edge);bottom:var(--edge);width:253px;padding:13px 15px;cursor:pointer;border-radius:10px}
+#meters .state{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:bold}
+#meters .state:before{content:'';width:7px;height:7px;background:#6dedd3;border-radius:100%}
+#speed{font:600 24px var(--mono);letter-spacing:-.9px}
+.unit{font:13px var(--mono);color:var(--muted);margin-left:-5px}
+.hair{height:1px;background:var(--line);margin:10px 0}
+#feet{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.shoe{font-size:13px}.shoe svg{width:14px;height:18px}
+.shoe .row{gap:6px}.shoe .row b{font-size:14px}
+.shoe .row span{margin-left:auto;color:var(--muted);font-size:13px}
+.meter{width:100%;background:#43505e;height:4px;margin:8px 0;border-radius:4px}
+.meter div{background:currentColor;height:100%;border-radius:4px}
+.shoe output{color:#f1f4f8;font:13px var(--mono)}
+#detail{margin-top:8px;font:13px/1.65 var(--mono);color:#deebf2}
+#detail div{display:grid;grid-template-columns:1fr 61px 61px}#detail span{text-align:right}
+#dock{position:absolute;bottom:var(--edge);left:max(50%,calc(var(--pw) + 35px + 23%));transform:translateX(-50%);width:min(492px,calc(100% - var(--pw) - 359px));padding:7px 10px;gap:7px;border-radius:10px}
+#dock .square{height:32px;width:30px}
+#dock input{margin:0;flex:1}#dock .select select{font-family:var(--mono);font-weight:500}
+#clock{font:13px var(--mono);min-width:53px;text-align:center;color:#e2ebf5}
+#tips,#toast,#summary{position:absolute;left:calc(50% + 20px);transform:translateX(-50%);border-radius:7px;background:#0c141ee6;font-size:14px;padding:9px 14px;white-space:nowrap;box-shadow:0 2px 12px #0002}
+#tips{bottom:calc(var(--edge) + 60px);color:#eef3f7;pointer-events:none;display:flex;gap:8px;align-items:center}
+kbd{display:inline-block;font:600 13px var(--mono);padding:3px 6px;color:white;background:#ffffff11;border:1px solid #ffffff40;border-bottom-width:2px;border-radius:4px}kbd:not(:first-child){margin-left:6px}
+#toast,#summary{top:calc(var(--top) + var(--edge));max-width:88%;white-space:normal;z-index:3;line-height:1.5}
+#toast{pointer-events:none;background:#141e2c;color:var(--gold)}
+#summary{text-align:center;min-width:245px}#summary strong{color:var(--gold)}
+#summary button{margin-left:10px;vertical-align:middle}
+dialog{padding:23px;color:white;background:#141d28!important;width:min(550px,96vw);max-height:90dvh}
+dialog::backdrop{background:#0007;backdrop-filter:blur(4px)}
+dialog h2{font-size:22px}dialog p{line-height:1.47;color:#c3ccd4;font-size:15px;margin:12px 0}
+dialog .helpgrid{display:grid;grid-template-columns:1fr auto;row-gap:10px;font:14px Arial;align-items:center}
+.helpgrid span:nth-child(even){font-family:var(--mono);color:var(--gold);text-align:right}
+dialog button.action{border:1px solid var(--line);padding:9px 12px;white-space:normal}
+#touch{display:none}
+@media(max-height:790px){
+:root{--edge:14px;--top:54px}
+.control{margin-bottom:9px}
+.picker{padding-block:10px}
+#tuning{padding-block:12px 6px}
+footer{padding-block:10px}
+}
+@media(max-width:1130px){
+:root{--pw:265px;--edge:13px}#dock{left:52%;width:calc(100% - 552px)}#meters{width:232px}
+#tips{left:52%;font-size:13px}#dock{gap:4px}#stationName{font-size:21px}
+}
+@media(max-width:940px){
+#dock{width:min(465px,calc(100% - var(--pw) - 2*var(--edge) - 24px));left:auto;right:var(--edge);transform:none}
+#tips{display:none}#meters{bottom:calc(var(--edge) + 60px);width:212px}#meters .row span{font-size:12px}#feet{gap:8px}
+h1,.brandline{display:none}#summary{top:calc(var(--top) + 61px);left:auto;right:var(--edge);transform:none}
+}
+@media(max-width:720px){
+:root{--top:50px;--pw:248px;--edge:9px}header{gap:5px}.logo{font-size:17px;gap:6px}.logo svg{width:26px}
+#helpButton{font-size:0;padding:7px;gap:0}#logs{font-size:12px}header .vr{display:none}
+#settings{z-index:2;max-height:calc(100% - var(--top) - 80px)}#settings.compact{width:189px}
+.picker{padding:6px 8px 6px 12px}#stationName{font-size:17px}#choose{gap:2px;min-height:42px}#menu{top:53px}
+#tools .field{font-size:0;padding:0 6px}#tools svg{display:none}#tools button svg{display:block}#tools button{padding:0 7px}
+#dock{width:calc(100% - 18px);gap:3px;padding:5px}#meters{width:172px;padding:7px 10px;bottom:70px}
+#speed{font-size:17px}.shoe svg,#feet .shoe .row span{display:none}#detail{font-size:11px}#detail div{grid-template-columns:1fr 44px 44px}
+#summary{top:calc(var(--top) + 73px);font-size:13px}#toast{top:45%}
+#settings:not(.compact)~#meters{visibility:hidden}
+}
+@media(pointer:coarse){
+#touch{display:flex;position:absolute;bottom:78px;left:13px;flex-direction:column;gap:9px}
+#stick{width:94px;height:94px;border-radius:50%;border:2px solid #fffb;background:#1c273998;display:grid;place-items:center;touch-action:none}
+#stick i{width:38px;height:38px;border-radius:50%;background:#fffc}
+#touch button{background:var(--panel);height:38px;touch-action:none}
+}
+@media(max-height:540px){
+#meters{display:none}#tips{display:none}#summary{top:calc(var(--top) + 59px)}
+}
+
+.control.row{display:flex}
+#records{width:min(650px,95vw)}
+#recordlist{max-height:58vh;overflow:auto}
+.record{display:grid;grid-template-columns:1fr auto;gap:8px;padding:13px 0;border-top:1px solid var(--line)}
+.record strong{font-size:16px;color:var(--gold)}.record .stats{font:14px/1.55 var(--mono);margin:6px 0;color:#eff8ff}
+.record span{font:13px/1.45 Arial;color:#bec9d2}
+.record button{align-self:center}
+#badge{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--edge) + 60px);padding:8px 13px;color:var(--gold);font:14px var(--mono)}
+#clock{white-space:nowrap}
+#summary button{color:var(--gold);margin:4px;padding:3px}
+@media(max-width:940px){#results span{display:none}#badge{bottom:calc(var(--edge) + 64px);left:48%}}
+@media(max-width:720px){#badge{left:50%;top:calc(var(--top) + 74px);bottom:auto}
+dialog .row{flex-wrap:wrap}#records p{font-size:14px}#helpButton{display:flex}
+#tools .field{padding:0 4px}#tools .field select{padding:0 10px;font-size:13px}
+#settings{z-index:2}#summary{top:calc(var(--top) + 72px)}
+}
+@media(max-width:406px){#logs span{display:none}#tools{gap:3px}#tools #mark{display:none}#dock .square{width:24px}}
+#zones{display:flex;gap:3px;margin-left:auto}#zones button{height:34px;padding-inline:12px;color:#cdd6df;border:1px solid transparent}
+#zones [aria-pressed=true]{background:#ffffff0e;color:var(--fg);border-color:#ffffff23}
+#zones button:before{content:'';width:8px;height:8px;transform:skew(-18deg);background:var(--gold)}
+#zones #chaos:before{background:#ce8bff}#zones #gust:before{background:#4cf3e6}#zones #mud:before{background:#ff8653}
+#fx{color:#dbe4ed;font:13px/1.55 var(--mono);margin-top:9px;padding-top:8px;border-top:1px solid var(--line)}
+#fx b{display:block;color:var(--gold);font:600 14px Arial;margin-bottom:4px}
+#menu button:nth-child(8){border-top:1px solid var(--line)}
+#menu button:nth-child(8) b{color:#ce8bff}#menu button:nth-child(9) b{color:#56f8e4}#menu button:nth-child(10) b{color:#ff8653}
+@media(max-width:1500px){h1,.brandline{display:none}#zones button{padding-inline:8px}}
+@media(max-width:1230px){header{gap:7px}#zones button{padding-inline:5px}#results span,#logs span{display:none}}
+@media(max-width:990px){#zones{display:none}}
+#zones #drop:before{background:#62e6a0}#zones #pendulum:before{background:#74b1ff}
+#menu button:nth-child(11) b{color:#62e6a0}#menu button:nth-child(12) b{color:#74b1ff}
+#summary{width:min(360px,calc(100% - 32px));max-height:55dvh;overflow:auto}
+#tools #events{font:600 14px Arial;color:var(--gold)}
+#incidents{background:#101721fa;position:absolute;right:var(--edge);top:calc(var(--top) + var(--edge) + 48px);z-index:6;width:min(360px,95vw);max-height:55dvh;overflow:auto;padding:6px}
+#incidents button{width:100%;display:grid;grid-template-columns:64px 1fr auto;text-align:left;gap:8px;padding:11px 10px;font-size:14px}
+#incidents small,#incidents time{font:13px var(--mono);color:#bcc7d3}
+#incidents small{color:#8deac8}#incidents .warn{color:#ffb684}
+#preset{font:600 13px Arial}#fx em{display:block;margin-top:4px;font-style:normal;color:#8deac8}
+#fx b{color:#ffda43}
+@media(max-width:1260px){#summary{top:calc(var(--top) + var(--edge) + 54px)}}
+@media(max-width:740px){#tools #events{position:absolute;top:47px;right:0;height:32px;font-size:12px}#incidents{top:calc(var(--top) + 92px)}#summary{top:calc(var(--top) + 98px)}}
+#tools #fallButton{color:#ffda43;min-width:78px}#tools #fallButton kbd{margin:0;color:#d9e1e7}
+#tools #fallButton.down{background:#ffda43;color:#10161e;border-color:#0c141e}
+#meters.fallen .state:before{background:#ff9351}#meters.fallen .state{color:#ffd388}
+#fx em.injury{color:#ffcf83}
+.tabs{gap:12px}.tabs button{gap:6px}.tabs #terrainTab{flex:1.25}
+.fallhelp{font-size:14px;line-height:1.5;color:#bccbd8;padding:6px 0 12px;white-space:normal}
+.fallhelp b{color:var(--fg)}
+@media(max-width:1510px){#summary{top:calc(var(--top) + var(--edge) + 55px)}}
+@media(max-width:960px){#tools #fallButton kbd{display:none}#tools #fallButton{min-width:52px}.tabs{gap:8px}}
+@media(max-width:720px){.tabs svg{display:none}#tools #fallButton{position:absolute;top:46px;right:92px;height:33px;min-width:52px}#summary{top:calc(var(--top) + 95px)}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Interactive 3D locomotion test. Move with WASD, press H for controls."></canvas>
+<header>
+<div class="logo"><svg viewBox="0 0 40 32"><path d="M10 2H40L36 9H7ZM6 13H30L26 20H3ZM2 24H16L12 31H0Z"/></svg>FIELDLAB <b>18</b></div>
+<div class="vr brandline"></div><h1>Knockdown &amp; Recovery</h1><nav id="zones" aria-label="Jump to section">
+<button id="precision">Precision</button><button id="chaos">Chaos</button><button id="gust">Updraft</button><button id="mud">Mud pit</button><button id="drop">Breakaway</button><button id="pendulum">Pendulums</button>
+</nav><div class="grow"></div>
+<button id="results" title="Recent trials" aria-label="Recent trials"><i data-icon="history"></i><span>Results</span></button>
+<button id="logs" title="Private playtest logging" aria-label="Logging settings"><i data-icon="db"></i><span id="logstate">Log ready</span></button>
+<div class="vr"></div><button id="helpButton" title="Controls (H)" aria-label="Controls"><i data-icon="key"></i>Controls</button>
+<button class="square" id="full" title="Fullscreen" aria-label="Fullscreen"><i data-icon="full"></i></button>
+</header>
+<section class="float" id="settings">
+<div class="picker row"><button id="choose" aria-expanded="false" aria-label="Select station">
+<span class="over">Station <span id="stationNo"></span> / 12</span>
+<span class="row"><span id="stationName"></span><i data-icon="down"></i></span></button>
+<button id="collapse" class="square" title="Toggle tuning panel (Tab)" aria-label="Toggle tuning panel"></button></div>
+<div id="menu" class="float" hidden></div>
+<div class="tabs"><button id="terrainTab" class="pressed"><i data-icon="tune"></i>Terrain</button><button id="runnerTab"><i data-icon="runner"></i>Trial</button><button id="fallTab"><i data-icon="fall"></i>Falls</button></div>
+<div id="tuning"></div>
+<footer class="row"><button id="run"></button><button id="restart" title="Return to start (Q)" aria-label="Return to start"><i data-icon="reset"></i></button></footer>
+</section>
+<div id="tools" class="row">
+<button id="fallButton" title="Fall or get up (K · LT + X)">Fall</button>
+<button id="events" aria-controls="incidents" aria-expanded="false" title="Inspect events · E cycles in replay" hidden></button>
+<div class="field"><label class="select"><i data-icon="camera"></i><select id="cameraMode" aria-label="Camera view"><option>Follow</option><option>Side</option><option>Feet</option><option>Overhead</option><option>Course</option></select><i data-icon="down"></i></label></div>
+<button id="trace" title="Foot targets and trails (T)" aria-label="Foot paths"><i data-icon="trace"></i></button>
+<button id="mark" title="Flag this moment (M)" aria-label="Flag moment"><i data-icon="flag"></i></button>
+</div>
+<div id="incidents" hidden class="float" aria-label="Replay events"></div>
+<div id="meters" class="float" tabindex="0" role="button" aria-label="Expand contact telemetry" aria-expanded="false" title="Toggle contact details">
+<div class="row"><span id="speed">0.00</span><span class="unit">m/s</span><span id="state" class="state">Idle</span><i data-icon="down"></i></div>
+<div class="hair"></div><div id="feet"></div>
+<div id="fx" hidden></div><div id="detail" hidden></div>
+</div>
+<div id="tips"></div>
+<div id="dock" class="float row">
+<button id="pause" class="square" title="Pause or resume (P)" aria-label="Pause or resume"></button>
+<button id="replay" class="square" title="Replay from beginning (R)" aria-label="Replay"><i data-icon="replay"></i></button>
+<input type="range" min="0" max="1" value="0" id="timeline" aria-label="Scrub recorded run">
+<output id="clock">0.00 s</output>
+<label class="select"><select id="rate" aria-label="Simulation speed"><option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><i data-icon="down"></i></label>
+<button id="save" class="square" title="Export recording" aria-label="Export recording"><i data-icon="save"></i></button>
+</div>
+<div id="touch"><button id="jump">Jump</button><div id="stick"><i></i></div></div>
+<div id="summary" hidden></div>
+<button class="float" id="badge" hidden></button>
+<dialog id="records" class="float">
+<div class="row"><h2 class="grow">Recent trials</h2><button class="square" onclick="this.closest('dialog').close()" aria-label="Close results"><i data-icon="close"></i></button></div>
+<p>Compare the last 20 automatic trials on this device. Load any setup to use its terrain and runner settings. This clears the current replay.</p>
+<div id="recordlist"></div>
+</dialog>
+<div id="toast" hidden role="status"></div>
+<dialog id="info" class="float"><div class="row"><h2 class="grow">Controls &amp; recording</h2><button id="close" class="square" aria-label="Close"><i data-icon="close"></i></button></div>
+<p><b>Try a knockdown</b> by running under the first pendulum. A strong strike can knock you down. A glancing hit can leave you upright. Press <b>K</b> or <b>LT + X</b> to fall deliberately. Standing still drops you onto your back. Run forward to go down on your hands.</p>
+<p>Use the <b>Falls</b> tab to change the impact threshold, automatic get-up and time on the ground. Press Space, A or K while down to get up. You can queue this while falling. A second heavy hit can interrupt a rise. Fall drill uses the shove angle and distance in Trial.</p>
+<p>Walk past END to continue from Precision through Chaos, Updraft, Mud pit, Breakaway and Pendulums. <b>Trial · Gauntlet</b> runs from the selected start to the last finish. On Breakaway, green panels can drop and amber signals release. In Pendulums, watch for amber rings as the weights swing in.
+</p><p><b>Cutback</b> reverses twice. <b>Double push</b> adds a second impulse after a delay. A relative angle of 180° reverses it. Select <b>Events</b> to inspect a hit, lost support, hard landing, turn or flag. Recovery requires 150 ms grounded with stress below 24% and horizontal velocity within 0.48 m/s of the current target. Another disturbance can interrupt recovery.</p>
+<p><b>Trial · Quick run</b> starts a preset immediately, replacing the selected test’s terrain and runner settings. Try Split · repeat followed by Split · reverse. Compare recovery in Results.</p>
+<p>Move freely or use <b>Run trial</b> for a repeatable route. Adjusting a setting resets the runner and clears the local replay. Each station remembers its own terrain settings.</p>
+<div class="helpgrid">
+<span>Move / look</span><span>WASD / mouse · sticks</span>
+<span>Sprint / walk</span><span>Shift / Z · RT / LT</span>
+<span>Fall / get up</span><span>K / Space · LT + X / A</span>
+<span>Jump / shove</span><span>Space / F · A / X</span>
+<span>Change station</span><span>1–9, 0, −, = · D-pad left/right</span>
+<span>Start trial / reset</span><span>Enter / Q · Y / B</span>
+<span>Camera / trails</span><span>C / T · RB / LB</span>
+<span>Pause / replay</span><span>P / R · D-pad down / View</span>
+<span>Slow motion / flag</span><span>V / M · RS / LS</span>
+<span>Next event</span><span>E · Y during replay</span>
+<span>Step replay</span><span>, and . · left stick</span>
+<span>Show settings / help</span><span>Tab / H · D-pad up / Menu</span>
+</div>
+<p>Click the view to capture the mouse. Esc releases it. Use the wheel to zoom. Drag to orbit if capture is blocked. Time is in simulation seconds. Replay keeps the last 90 seconds. Press R again to return to live play. In Trial, distances start at the spawn point, 4 m before the terrain. Shove angle 0° points down the lane, 90° to the right. F applies the configured shove, or 1.6 m/s when auto shove is off.</p>
+<p>Tap the speed panel for contact detail. Bars show estimated load. Cyan marks the left foot, gold the right. Trails show past motion and rings show planned foot locations. Grip μ is a friction coefficient. Slip measures movement relative to the support.</p>
+<p id="privacy">Private logging saves game inputs, settings, joint poses and contacts during active runs. Pending packets retry here after network interruptions. You can pause logging below.</p>
+<div class="row"><button class="action" id="toggleLog">Pause logging</button><button class="action" id="quality">Low graphics</button><button class="action" id="adaptive">Adaptive feet</button></div>
+</dialog>
+<!-- SCRIPTS -->
+</body>
+</html>
