@@ -1,0 +1,299 @@
+'use strict'
+const keys=new Set(),timeline=$('timeline'),rate=$('rate'),info=$('info')
+const records=$('records'),historyKey='fieldlab16-results'
+let recent=[]
+try{recent=JSON.parse(localStorage.getItem(historyKey)||'[]');if(!Array.isArray(recent))recent=[]}catch{}
+function recordTrial(){
+  recent.unshift({config:trial.config,stats:trial.stats,tick:trial.tick})
+  recent=recent.slice(0,20)
+  try{localStorage.setItem(historyKey,JSON.stringify(recent))}catch{}
+}
+$('results').onclick=()=>{
+  release();flight.end()
+  const list=$('recordlist');list.replaceChildren()
+  if(!recent.length)list.textContent='Run a trial to see its results here.'
+  for(const {config,stats,tick} of recent){
+    const spec=STATIONS[config.station],r=config.runner
+    if(!spec||!r||!stats)continue
+    const line=document.createElement('div')
+    line.className='record'
+    line.innerHTML='<div><strong></strong><div class="stats"></div><span></span></div><button class="action">Load</button>'
+    line.querySelector('strong').textContent=spec.name+' · '+r.route+' · '+stats.reason
+    line.querySelector('.stats').textContent=(tick/HZ).toFixed(2)+' s · '+stats.travel.toFixed(2)+' m · Peak slip '+Math.max(...stats.peakSlip).toFixed(2)+' m/s'+
+      (stats.stopDistance===null?'':' · Brake travel '+stats.stopDistance.toFixed(3)+' m')+' · Clip '+Math.round(stats.peakDepth*1000)+' mm'
+    if(stats.airTicks||stats.shots||stats.shocks)line.querySelector('.stats').textContent+=' · '+hazardSummary(stats)
+    const p=spec.controls.map(([key,label,,,,,unit])=>label+' '+(unit==='toggle'?(config.params[key]?'on':'off'):config.params[key]+unit)).join(' · ')
+    line.querySelector('span').textContent=r.speed+' m/s · Phase '+r.phase+' · Offset '+r.offset+' m'+(r.route==='Brake'?' · Brake at '+r.brake+' m':'')+
+      (r.kick?' · Shove '+r.kick+' m/s at '+r.at+' m, '+r.angle+'°':'')+' · '+(config.adapt?'Adaptive':'Clip')+' · Seed '+config.seed+' · '+p
+    line.querySelector('button').onclick=()=>{
+      const cfg=JSON.parse(JSON.stringify(config))
+      if(cfg.course?.length){
+        precision=cfg.course[0].station
+        for(const part of cfg.course)saved[part.station]={...defaultConfig(part.station),...part}
+      }
+      saved[cfg.station]={...defaultConfig(cfg.station),params:cfg.params,seed:cfg.seed}
+      runner=cfg.runner;adapt=cfg.adapt;records.close();selectStation(cfg.station);compact=false;panel();notice('Trial settings loaded')
+    }
+    list.append(line)
+  }
+  records.showModal()
+}
+let trial,frames=[],cursor=0,carry=0,auto=false,active=false,paused=false,scrub=false,pendingReset=0
+let jump=false,shove=false,stickX=0,stickZ=0,padButtons=[],usingPad=false,idle=0,flags=[]
+function queueStart(){
+  clearTimeout(pendingReset);pendingReset=setTimeout(()=>start(),85)
+}
+function updateButtons(){
+  $('badge').hidden=!paused&&!scrub
+  $('badge').textContent=scrub?(paused?'Replay paused':'Replay')+' · Exit':'Paused · Resume'
+  $('run').innerHTML=auto&&!trial.done?icon('reset')+'End trial':icon('play')+(trial.done?'Run again':'Run trial')
+  $('pause').innerHTML=icon(paused||trial.done&&!scrub?'play':'pause')
+  $('replay').setAttribute('aria-pressed',scrub)
+  $('replay').title=scrub?'Return to live (R)':'Replay (R)'
+  $('pause').title=scrub?(paused?'Play replay':'Pause replay'):trial.done?'Play replay':paused?'Resume':'Pause'
+  $('trace').setAttribute('aria-pressed',traces.visible)
+  $('adaptive').setAttribute('aria-pressed',adapt)
+  $('quality').setAttribute('aria-pressed',low)
+  $('toggleLog').textContent=flight.enabled?'Pause logging':'Enable logging'
+  $('toggleLog').hidden=location.protocol==='file:'
+  if(location.protocol==='file:')$('privacy').textContent='Offline build. Recordings stay in this tab. Use the download button to export.'
+  $('tips').hidden=active||scrub||trial.done||trial.tick>0||paused
+  $('tips').innerHTML=usingPad?'<kbd>LS</kbd> Move <kbd>RT</kbd> Sprint <kbd>A</kbd> Jump':'<kbd>WASD</kbd> Move <kbd>Shift</kbd> Sprint <kbd>Space</kbd> Jump'
+}
+function start(run=false){
+  clearTimeout(pendingReset);pendingReset=0
+  if(trial)trial.terrain.dispose()
+  auto=run;paused=scrub=false;active=run;cursor=carry=idle=0;flags=[]
+  jump=shove=false;resetCam=true
+  const course=[precision,...sections].map(k=>({station:k,params:saved[k].params,seed:saved[k].seed}))
+  const config={...saved[station],runner,mode:run?'auto':'manual',adapt,course}
+  trial=new Trial(config,scene)
+  flight.reset(config)
+  trial.frame.objects=trial.terrain.snapshot()
+  frames=[trial.frame]
+  $('summary').hidden=true
+  $('save').disabled=$('replay').disabled=timeline.disabled=true
+  updateButtons()
+}
+function hazardSummary(s){
+  return [s.airTicks?(s.airTicks/HZ).toFixed(2)+' s in air · Peak '+s.peakHeight.toFixed(2)+' m':'',
+    s.shocks?s.shocks+' shocks':'',s.shots?s.hits+' hits / '+s.shots+' thrown':''].filter(Boolean).join(' · ')
+}
+function finishTrial(){
+  active=false;flight.end();recordTrial()
+  const s=trial.stats,box=$('summary')
+  box.hidden=false
+  box.innerHTML='<strong>'+s.reason+'</strong> · '+(trial.tick/HZ).toFixed(2)+' s · '+s.travel.toFixed(2)+' m'+
+    '<button aria-label="Close results">'+icon('close')+'</button><br>Peak slip '+Math.max(...s.peakSlip).toFixed(2)+' m/s'+
+    (s.stopDistance===null?'':' · Brake travel '+s.stopDistance.toFixed(2)+' m')+
+    (s.brakeTick&&frames[0].tick<=s.brakeTick?'<br><button id="inspectBrake">Inspect brake · tick '+s.brakeTick+'</button>':'')
+  if(s.shots||s.shocks||s.airTicks){
+    box.innerHTML+='<br>'+hazardSummary(s)
+    for(const [label,tick] of [['Peak',s.peakTick],['Last hit',s.hitTick]]){
+      if(tick&&tick>=frames[0].tick){
+        const b=document.createElement('button')
+        b.textContent=label+' · '+tick;b.onclick=()=>seek(tick-frames[0].tick);box.append(b)
+      }
+    }
+  }
+  box.querySelector('button').onclick=()=>box.hidden=true
+  if($('inspectBrake'))$('inspectBrake').onclick=()=>{seek(s.brakeTick-frames[0].tick);if(!expanded)$('meters').click()}
+  updateButtons()
+}
+function seek(n,play=false){
+  if(frames.length<2)return
+  flight.end();scrub=true;cursor=clamp(n,0,frames.length-1)
+  paused=!play;carry=0;jump=shove=false;$('summary').hidden=true;updateButtons()
+}
+function live(){
+  scrub=paused=false;cursor=frames.length-1;resetCam=true;carry=0;updateButtons()
+}
+function togglePause(){
+  if(trial.done&&!scrub||scrub&&cursor>=frames.length-1)seek(0,true)
+  else{paused=!paused;flight.end();updateButtons()}
+}
+function release(){
+  keys.clear();jump=shove=false;stickX=stickZ=0
+  if(document.pointerLockElement)document.exitPointerLock()
+}
+function help(){
+  release();flight.end();updateButtons()
+  if(info.open)info.close();else info.showModal()
+}
+function flag(){
+  if(!trial.tick)return notice('Start moving to mark a frame')
+  const tick=frames[Math.round(cursor)].tick
+  flags.push(tick);notice('Tick '+tick+(flight.flag(tick)?' flagged':' marked locally'))
+}
+function action(k){
+  if(k==='KeyH'){help();return}
+  if(info.open)return
+  if(/^Digit[0-9]$/.test(k))return selectStation(stations[(+k.at(-1)+9)%10])
+  switch(k){
+    case 'Space':if((!auto||trial.done)&&!paused&&!scrub)jump=true;break
+    case 'KeyF':if((!auto||trial.done)&&!paused&&!scrub)shove=true;break
+    case 'KeyQ':start();break
+    case 'KeyC':mode.selectedIndex=(mode.selectedIndex+1)%mode.options.length;changeCam();break
+    case 'KeyT':traces.visible=!traces.visible;updateButtons();break
+    case 'KeyM':flag();break
+    case 'KeyV':rate.value=rate.value==='1'?'.25':'1';break
+    case 'Enter':start(!(auto&&!trial.done));break
+    case 'KeyP':togglePause();break
+    case 'KeyR':if(scrub)live();else seek(0,true);break
+    case 'Period':case 'Comma':seek(Math.round(cursor)+(k==='Period'?1:-1));break
+    case 'Tab':$('collapse').click();break
+    case 'Escape':menu(false);if(scrub)live();break
+    case 'KeyB':$('adaptive').click();break
+  }
+}
+$('badge').onclick=()=>scrub?live():togglePause()
+$('run').onclick=()=>action('Enter')
+$('restart').onclick=()=>start()
+$('pause').onclick=togglePause
+$('replay').onclick=()=>action('KeyR')
+$('trace').onclick=()=>action('KeyT')
+$('mark').onclick=flag
+$('helpButton').onclick=$('logs').onclick=$('close').onclick=help
+$('quality').onclick=()=>{qualityManual=true;low=!low;resizeStage();updateButtons()}
+$('adaptive').onclick=()=>{adapt=!adapt;start();notice(adapt?'Adaptive feet':'Clip foot placement')}
+$('toggleLog').onclick=()=>{flight.toggle();updateButtons()}
+$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('Use browser fullscreen (F11)')}}
+$('save').onclick=()=>{
+  const data={build:16,hz:HZ,config:trial.config,stats:trial.stats,flags,frames}
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
+  a.download='Fieldlab16-'+station+'-'+Date.now()+'.json';a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+timeline.oninput=()=>seek(+timeline.value)
+rate.onchange=()=>rate.blur()
+document.addEventListener('click',e=>{if(e.detail&&e.target.closest('button'))e.target.closest('button').blur()})
+addEventListener('keydown',e=>{
+  const code=e.code
+  if(records.open)return
+  if(info.open&&code!=='KeyH')return
+  if(e.ctrlKey||e.metaKey||e.altKey)return
+  if(e.target.matches('input[type=number]')){
+    if(code==='Enter'||code==='Escape')e.target.blur()
+    return
+  }
+  if(e.target.matches('button,select,[role=button]')&&['Enter','Space'].includes(code))return
+  if(code==='Tab'&&e.target!==document.body&&e.target!==view)return
+  if(['Space','Tab','Enter'].includes(code))e.preventDefault()
+  if(usingPad){usingPad=false;updateButtons()}
+  keys.add(code)
+  if(!e.repeat||code==='Period'||code==='Comma')action(code)
+})
+addEventListener('keyup',e=>keys.delete(e.code))
+addEventListener('blur',()=>{release();flight.end()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)release()})
+let drag=null
+view.onpointerdown=e=>{
+  view.focus();view.setPointerCapture(e.pointerId)
+  drag={x:e.clientX,y:e.clientY,d:0}
+}
+view.onpointermove=e=>{
+  if(!drag||document.pointerLockElement)return
+  let dx=e.clientX-drag.x,dy=e.clientY-drag.y
+  drag.d+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY;orbit(dx*.005,dy*.005)
+}
+view.onpointerup=async e=>{
+  const lock=drag&&drag.d<4&&e.pointerType==='mouse'&&!document.pointerLockElement
+  drag=null
+  if(lock)try{await view.requestPointerLock({unadjustedMovement:true})}catch{try{await view.requestPointerLock()}catch{notice('Drag the scene to orbit')}} 
+}
+view.onpointercancel=()=>drag=null
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===view)orbit(e.movementX*.0023,e.movementY*.0023)})
+view.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.0008),.88,36)},{passive:false}
+$('jump').onpointerdown=()=>action('Space')
+const padArea=$('stick')
+padArea.onpointerdown=e=>{padArea.setPointerCapture(e.pointerId);padArea.onpointermove(e)}
+padArea.onpointermove=e=>{
+  if(!padArea.hasPointerCapture(e.pointerId))return
+  const r=padArea.getBoundingClientRect()
+  let x=(e.clientX-r.left-r.width/2)/36,z=(e.clientY-r.top-r.height/2)/36,d=Math.max(1,Math.hypot(x,z))
+  stickX=x/d;stickZ=z/d;padArea.firstChild.style.transform='translate('+stickX*28+'px,'+stickZ*28+'px)'
+}
+padArea.onlostpointercapture=()=>{stickX=stickZ=0;padArea.firstChild.style.transform=''}
+function readControls(dt){
+  let x=+keys.has('KeyD')-keys.has('KeyA')+stickX,z=+keys.has('KeyS')-keys.has('KeyW')+stickZ
+  let walk=keys.has('KeyZ'),sprint=keys.has('ShiftLeft')||keys.has('ShiftRight')
+  let pad
+  try{pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}
+  if(pad&&!records.open){
+    const held=i=>!!pad.buttons[i]?.pressed,edge=i=>held(i)&&!padButtons[i]
+    const axis=i=>{const v=pad.axes[i]||0;return Math.sign(v)*clamp((Math.abs(v)-.15)/.85)}
+    if(!usingPad&&(axis(0)||axis(1)||pad.buttons.some(b=>b.pressed))){usingPad=true;updateButtons()}
+    if(edge(9))action('KeyH')
+    if(!info.open){
+      const map=['Space','KeyQ','KeyF','Enter','KeyT','KeyC',null,null,'KeyR',null,'KeyM','KeyV','Tab','KeyP']
+      map.forEach((k,i)=>{if(k&&edge(i))action(k)})
+      if(edge(14)||edge(15))selectStation(stations[(stations.indexOf(station)+(edge(14)?stations.length-1:1))%stations.length])
+      orbit(axis(2)*dt*2.9,axis(3)*dt*1.9)
+      if(scrub&&axis(0))seek(cursor+axis(0)*dt*380)
+      x+=axis(0);z+=axis(1);sprint||=held(7);walk||=held(6)
+    }
+    padButtons=pad.buttons.map(b=>b.pressed)
+  }else padButtons=[]
+  const a=mode.value==='Follow'||mode.value==='Overhead'?yaw:0
+  return {x:x*Math.cos(a)-z*Math.sin(a),z:z*Math.cos(a)+x*Math.sin(a),speed:walk?1.35:sprint?Math.max(5.2,runner.speed):runner.speed}
+}
+function advance(i){
+  const a=runner.angle*Math.PI/180,k=shove?(runner.kick||1.6):0
+  const cmd={...i,jump,ix:k*Math.sin(a),iz:-k*Math.cos(a)}
+  jump=shove=false
+  const f=trial.step(auto?null:cmd)
+  f.hitCount=trial.stats.hits;f.shotCount=trial.stats.shots;f.shockCount=trial.stats.shocks
+  f.objects=trial.terrain.snapshot();f.input=trial.input;f.fps=Math.round(fps)
+  f.device=auto?'auto':usingPad?'controller':stickX||stickZ?'touch':'keyboard'
+  flight.record(f,f.input)
+  frames.push(f)
+  if(frames.length>60*HZ+1)frames.shift()
+  cursor=frames.length-1
+  if(trial.tick===1)$('save').disabled=$('replay').disabled=timeline.disabled=false
+  if(trial.done)finishTrial()
+  else if(!auto){
+    idle=i.x||i.z||k||f.input.jump||f.speed>.01||!f.grounded?0:idle+1
+    if(idle>180&&!(sections.includes(f.zone)&&10+originOf(f.zone)-f.root.z>=4&&10+originOf(f.zone)-f.root.z<=20)){active=false;flight.end()}
+  }
+}
+let prev=0,lastHud=0,lastDraw=0,lastPose=null,renderKey='',slowFrames=0,qualityManual=false
+function loop(ms){
+  const raw=prev?(ms-prev)*.001:1/60;prev=ms
+  const dt=clamp(raw,0,.16),i=readControls(dt)
+  fps=mix(fps,1/Math.max(.001,raw),.05)
+  if(!document.hidden&&!records.open&&!info.open&&!pendingReset){
+    const ticks=dt*HZ*Number(rate.value)
+    if(!paused){
+      if(scrub){
+        cursor=Math.min(cursor+ticks,frames.length-1)
+        if(cursor>=frames.length-1){paused=true;updateButtons();notice('Replay ended · R returns to live')}
+      }else{
+        if(auto&&trial.done&&(i.x||i.z||jump||shove)){const j=jump,k=shove;start(false);jump=j;shove=k}
+        if(!active&&!auto&&(jump||shove||i.x||i.z)){active=true;idle=0;updateButtons()}
+        if(active){
+          carry+=ticks
+          while(carry>=1&&active){advance(i);carry--}
+        }
+      }
+    }
+    const idx=Math.round(cursor),f=frames[idx]
+    const cameraKey=[view.width,view.height,yaw,pitch,zoom,traces.visible,mode.value,compact,low].join('/')
+    if(f!==lastPose||cameraKey!==renderKey||resetCam||ms-lastDraw<260){
+      if(f!==lastPose||cameraKey!==renderKey||resetCam)lastDraw=ms
+      lastPose=f;renderKey=cameraKey
+      if(!qualityManual&&!low&&active){
+        slowFrames=raw>.048?slowFrames+1:Math.max(0,slowFrames-1)
+        if(slowFrames>=9){low=true;resizeStage();updateButtons();notice('Low graphics · change in Controls')}
+      }
+      renderFrame(f,dt,idx)
+    }
+    if(ms-lastHud>40&&(lastHud<lastDraw+100||expanded)){
+      timeline.max=Math.max(1,frames.length-1);timeline.value=idx;paintRange(timeline)
+      $('clock').textContent=f.time.toFixed(2)+' s'
+      showMeters(f);lastHud=ms
+    }
+  }
+  requestAnimationFrame(loop)
+}
+panel();drawUI();start();requestAnimationFrame(loop)

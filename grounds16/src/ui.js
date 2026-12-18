@@ -1,0 +1,133 @@
+const $=id=>document.getElementById(id)
+const paths={
+ history:'M3 4V10H9M3 10A9 9 0 1 1 4 17M12 7V12L16 14',
+ db:'M4 6C4 1 20 1 20 6S4 11 4 6M4 6V18C4 23 20 23 20 18V6M4 12C4 17 20 17 20 12',
+ key:'M2 5H22V19H2ZM5 9H5.2M9 9H9.2M13 9H13.2M17 9H18M5 12H5.2M9 12H9.2M13 12H13.2M17 12H18M8 15H16',
+ full:'M9 4H4V9M15 4H20V9M9 20H4V15M15 20H20V15',close:'M5 5L19 19M19 5L5 19',
+ down:'M6 9L12 15L18 9',minus:'M5 12H19',plus:'M5 12H19M12 5V19',
+ tune:'M3 7H8M12 7H21M3 17H13M17 17H21M8 4H12V10H8ZM13 14H17V20H13Z',
+ runner:'M14 4a2 2 0 1 1 4 0a2 2 0 1 1-4 0M4 10L8 7L13 8L17 12H21M13 8L10 14L15 16L17 22M10 14L7 19H2',
+ play:'M6 4V20L20 12Z',pause:'M7 5h2v14H7ZM15 5h2v14H15Z',
+ reset:'M4 4v6h6M4 10a8 8 0 1 1 1 7',replay:'M3 5V10H8M3 10a9 9 0 1 1 .7 6M11 9V15L16 12Z',
+ camera:'M2 7H7L9 4H15L17 7H22V20H2ZM8 13a4 4 0 1 0 8 0a4 4 0 1 0-8 0',
+ trace:'M5 5a2 2 0 1 1-.1 0M7 5h10a3.5 3.5 0 0 1 0 7H7a3.5 3.5 0 0 0 0 7h9M18 17a2 2 0 1 1-.1 0',
+ flag:'M5 22V3M5 4Q9 1 13 4T21 4V14Q17 17 13 14T5 14',
+ save:'M4 15V20H20V15M12 3V15M7 10L12 15L17 10',check:'M4 12L9 17L20 6',
+ dice:'M4 3H20Q21 3 21 4V20Q21 21 20 21H4Q3 21 3 20V4Q3 3 4 3ZM8 8h.2M12 12h.2M16 16h.2M8 16h.2M16 8h.2',
+ mirror:'M12 3V21M3 7V17L9 12ZM21 7V17L15 12Z',
+ sole:'M7 14C5 10 4 3 11 2C18 1 18 7 16 11L15 14ZM8 17H15V19C15 23 8 23 8 19Z'
+}
+function icon(name){return '<svg aria-hidden="true" viewBox="0 0 24 24"><path '+(['pause','play','sole'].includes(name)?'fill="currentColor" ':'')+'d="'+paths[name]+'"/></svg>'}
+document.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon))
+const stations=Object.keys(STATIONS),saved={}, colors=['#65e5eb','#ffda43']
+let precision='rocks',station='rocks',runner=defaultConfig().runner,adapt=true,tab=0,compact=innerWidth<721||innerHeight<530,expanded=false,timer
+for(const key of stations)saved[key]=defaultConfig(key)
+function notice(s,timeout=2000){
+  clearTimeout(timer);$('toast').textContent=s;$('toast').hidden=false
+  timer=setTimeout(()=>$('toast').hidden=true,timeout)
+}
+function panel(){
+  $('settings').classList.toggle('compact',compact)
+  $('collapse').innerHTML=icon(compact?'plus':'minus')
+  if(typeof resizeStage==='function')resizeStage()
+}
+function menu(open){
+  $('menu').hidden=!open;$('choose').setAttribute('aria-expanded',open)
+}
+$('choose').onclick=()=>menu($('menu').hidden)
+$('collapse').onclick=()=>{compact=!compact;panel();menu(false)}
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu,#choose'))menu(false)})
+function selectStation(k){
+  station=k;if(!sections.includes(k))precision=k
+  menu(false);tab=0;drawUI();start()
+}
+for(const k of ['precision',...sections])$(k).onclick=()=>selectStation(k==='precision'?precision:k)
+function paintRange(e){
+  e.style.setProperty('--n',100*(e.value-e.min)/(e.max-e.min)+'%')
+}
+const knobs=[
+ ['speed','Target speed',.6,8,.05,2.85,'m/s'],['offset','Start offset',-2.5,2.5,.05,0,'m'],
+ ['phase','Gait phase',0,1,.01,.5,'cycle'],['brake','Brake at',4,19,.05,7,'m'],
+ ['kick','Auto shove',0,4,.05,0,'m/s'],['angle','Shove angle',-180,180,5,90,'°'],['at','Shove at',0,19,.1,5,'m']
+]
+function drawUI(){
+  $('stationName').textContent=STATIONS[station].name
+  for(const k of ['precision',...sections])$(k).setAttribute('aria-pressed',(k==='precision'?!sections.includes(station):station===k))
+  $('stationNo').textContent=String(stations.indexOf(station)+1).padStart(2,'0')
+  $('menu').innerHTML=stations.map((k,i)=>'<button data-key="'+k+'" aria-pressed="'+(station===k)+'"><b>'+String(i+1).padStart(2,'0')+'</b>'+STATIONS[k].name+(station===k?icon('check'):'')+'</button>').join('')
+  for(const b of $('menu').children)b.onclick=()=>selectStation(b.dataset.key)
+  $('terrainTab').classList.toggle('pressed',!tab);$('runnerTab').classList.toggle('pressed',!!tab)
+  const config=saved[station], settings=tab?runner:config.params, body=$('tuning')
+  body.innerHTML=tab?'<div class="control row"><label for="route" class="grow">Auto route</label><div class="field"><label class="select"><select id="route"><option>Cross</option><option>Brake</option><option>Weave</option><option>Gauntlet</option></select>'+icon('down')+'</label></div></div>':''
+  if(tab){
+    $('route').value=runner.route
+    $('route').onchange=e=>{runner.route=e.target.value;drawUI();start()}
+  }
+  const controls=tab?knobs:STATIONS[station].controls
+  for(const [key,label,min,max,step,val,unit] of controls){
+    if(tab&&key==='brake'&&runner.route!=='Brake')continue
+    const toggle=unit==='toggle'
+    const div=document.createElement('div');div.className='control'
+    div.innerHTML='<div class="row"><label class="grow" for="k_'+key+'">'+label+'</label><output class="val"></output></div>'
+    const e=document.createElement('input');e.id='k_'+key
+    if(toggle){e.type='checkbox';e.checked=!!settings[key];div.firstChild.append(e)}
+    else{e.type='range';e.min=min;e.max=max;e.step=step;e.value=settings[key];div.append(e)}
+    const refresh=()=>{
+      if(!toggle){
+        const v=+e.value
+        div.querySelector('output').textContent=(!v&&['period','kick'].includes(key))?'Off':v.toFixed((String(step).split('.')[1]||'').length)+(unit&&unit!=='%'&&unit!=='°'?' ':'')+unit
+        paintRange(e)
+      }
+    }
+    e.oninput=()=>{settings[key]=toggle?+e.checked:+e.value;refresh();queueStart()}
+    e.onchange=()=>{if(pendingReset)start()}
+    if(!toggle)e.ondblclick=()=>{e.value=val;e.oninput()}
+    refresh();body.append(div)
+  }
+  if(station==='split'&&!tab){
+    const b=document.createElement('button');b.id='mirror';b.innerHTML=icon('mirror')+'Mirror grip'
+    b.onclick=()=>{const p=config.params;[p.left,p.right]=[p.right,p.left];p.angle*=-1;p.offset*=-1;drawUI();start()}
+    body.append(b)
+  }
+  const seed=document.createElement('div');seed.className='row seedrow'
+  seed.innerHTML=(tab?'<span class="label grow">Trial defaults</span>':['rocks','stones','mixed',...sections].includes(station)?
+    '<label class="grow" for="seed">Seed</label><input id="seed" type="number" min="1" max="999999" value="'+config.seed+'"><button id="shuffle" title="Randomize seed" aria-label="Randomize seed" class="square">'+icon('dice')+'</button>':'<span class="label grow">Terrain defaults</span>')+'<button title="Restore defaults for this tab" aria-label="Restore defaults" class="square" id="defaults">'+icon('reset')+'</button>'
+  body.append(seed)
+  if($('seed')){
+    $('seed').onchange=e=>{config.seed=clamp(Math.round(+e.target.value),1,999999);e.target.value=config.seed;start()}
+    $('shuffle').onclick=()=>{config.seed=1+Math.floor(Math.random()*999999);$('seed').value=config.seed;start()}
+  }
+  $('defaults').onclick=()=>{if(tab)runner=defaultConfig().runner;else saved[station]=defaultConfig(station);drawUI();start();notice('Defaults restored')}
+  body.scrollTop=0
+}
+$('terrainTab').onclick=()=>{tab=0;drawUI()}
+$('runnerTab').onclick=()=>{tab=1;drawUI()}
+$('feet').innerHTML=colors.map((color,i)=>'<div class="shoe" style="color:'+color+'"><div class="row">'+icon('sole')+'<b>'+(i?'Right':'Left')+'</b><span id="stance'+i+'"></span></div><div class="meter"><div id="bar'+i+'"></div></div><output id="grip'+i+'"></output></div>').join('')
+$('meters').onclick=()=>{
+  expanded=!expanded;$('meters').setAttribute('aria-expanded',expanded);$('detail').hidden=!expanded
+}
+$('meters').onkeydown=e=>{if(e.code==='Enter')$('meters').click()}
+function showMeters(f){
+  const fx=f.effects||{},live=$('fx')
+  live.hidden=!sections.includes(f.zone)
+  const tall=f.root.y.toFixed(2),vy=f.velocity.y.toFixed(1)
+  if(!live.hidden){
+    const detail=f.zone==='gust'?'Lift '+(fx.ay||0).toFixed(1)+' m/s² · '+tall+' m<br>Vertical '+vy+' m/s':
+      f.zone==='mud'?'Depth '+Math.round((fx.depth||0)*100)+' cm · '+(fx.active||0)+' flying<br>Hits '+(f.hitCount||0)+' / '+(f.shotCount||0)+' thrown':
+      'Belt '+(fx.belt||0).toFixed(1)+' m/s · '+(f.shockCount||0)+' shocks'
+    live.innerHTML='<b>'+STATIONS[f.zone].name+'</b>'+detail
+  }
+  $('state').textContent=f.state;$('speed').textContent=f.speed.toFixed(2)
+  f.contacts.forEach((c,i)=>{
+    $('bar'+i).style.width=clamp(c.load)*100+'%'
+    $('stance'+i).textContent=f.feet[i]?'Plant':'Swing'
+    $('grip'+i).textContent='μ '+(f.feet[i]?c.mu.toFixed(2):'—')
+  })
+  if(expanded){
+    const row=(name,fn)=>'<div>'+name+f.contacts.map((c,i)=>'<span>'+fn(c,i)+'</span>').join('')+'</div>'
+    $('detail').innerHTML=row('Surface',c=>'#'+c.id)+row('Load',c=>Math.round(c.load*100)+'%')+
+      row('Support',(c,i)=>f.feet[i]?Math.round(c.coverage*100)+'%':'—')+row('Slip m/s',c=>c.slip.toFixed(2))+
+      row('Drift cm',c=>(c.drift*100).toFixed(1))+row('Clip mm',c=>Math.round(c.penetration*1000))+
+      '<div class="hair"></div>Tick '+f.tick+' · '+Math.round(f.balance*100)+'% stress'
+  }
+}

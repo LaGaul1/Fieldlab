@@ -1,3 +1,9 @@
+# Fieldlab 16 · Locomotion Grounds
+
+[Run and reproduce the connected course](grounds16/README.md) · [Precision report](grounds16/reports/benchmark.md) · [Gauntlet checks](grounds16/reports/linked.md)
+
+From grounds16 run `python3 build.py` and open Fieldlab-Grounds-16.html. The seven adjustable surfaces lead into a moving Chaos deck, upward gust banks and a mud pit with projectile launchers. The previous Switchback demo and Godot sources remain available below.
+
 # Fieldlab 15 · Switchback
 
 Chase 37 targets. Green means cross, gold means stop, pink means jump.
