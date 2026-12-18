@@ -1,3 +1,9 @@
+# Fieldlab 17 · Recovery Grounds
+
+[Run the experiments](grounds17/README.md) · [Recovery times](grounds17/reports/recovery.md) · [Hazard limits](grounds17/reports/limits.md) · [Full course](grounds17/reports/linked.md)
+
+From grounds17 run `python3 build.py` and open Fieldlab-Grounds-17.html. Under Trial, compare Quick run → Split · repeat with Split · reverse. Inspect the second push in Events. The Breakaway and Pendulums sections follow the mud pit. Earlier builds remain below.
+
 # Fieldlab 16 · Locomotion Grounds
 
 [Run and reproduce the connected course](grounds16/README.md) · [Precision report](grounds16/reports/benchmark.md) · [Gauntlet checks](grounds16/reports/linked.md)

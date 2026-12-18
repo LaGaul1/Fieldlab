@@ -1,0 +1,25 @@
+'use strict'
+const {Trial,experiments,experimentConfig,createEnv}=require('./env.cjs'),assert=require('node:assert/strict')
+const runs=experiments.map(([name],i)=>{
+ const cfg=experimentConfig(i);cfg.course=[];const t=new Trial(cfg)
+ while(!t.done)t.step()
+ const s=t.stats
+ assert.equal(s.reason,'Finished',name)
+ assert.equal(s.eventCount,s.recovered+s.interrupted+s.events.filter(e=>e.outcome==='Open').length)
+ console.log(name,t.tick,s.reason,s.drops,'drops',s.losses,'losses',s.swings,'hits',s.recovered,'recovered',s.interrupted,'interrupted',s.events.at(-1)?.ms)
+ t.terrain.dispose()
+ return s
+})
+assert.equal(runs[0].drops,0)
+assert(runs[1].losses>runs[2].losses)
+assert.equal(runs[3].swings,2)
+assert.equal(runs[4].swings,0)
+assert(runs[6].worstMs>runs[5].worstMs)
+assert(runs[8].worstMs>runs[7].worstMs)
+assert.equal(runs[9].cuts,2)
+const req=createEnv()
+req({op:'reset',station:'pendulum'})
+req({op:'step',ticks:240,action:{z:-1}})
+const {changes}=req({op:'step',ticks:100,action:{z:-1}})
+assert(changes.some(e=>e.trigger==='Pendulum'&&e.effects.pendulum===1))
+assert(changes.some(e=>e.recoveredMs>0))
